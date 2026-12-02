@@ -421,32 +421,42 @@ async function deleteCalendarEvent(idValue){
  if(await save()){close();render();toast("Calendar item deleted.");}else{state.tasks=before;toast("Could not delete this item.");}
 }
 function surveyModal(eventId){
- const item=state.tasks.find(t=>t.id===eventId),c=item&&company(item.companyId);if(!item||!c)return;
+ const item=state.tasks.find(t=>t.id===eventId),c=item&&company(item.companyId);if(!item||!c||item.surveyActivityId)return toast("Survey already recorded or booking unavailable.");const deals=state.opportunities.filter(o=>o.companyId===c.id&&!closedOpportunity(o)),initial=deals.some(o=>o.id===item.opportunityId)?item.opportunityId:deals.length===1?deals[0].id:deals.length===0?"new":"";
  const body='<div class="survey-context"><b>'+esc(name(c))+'</b><span>'+esc(item.title)+' · '+esc(calLabel(item.dueDate))+'</span></div>'
+ +'<div class="field"><label>Which commercial requirement is this survey for?</label><select id="sv-opportunity"><option value="">Choose the requirement</option>'+deals.map(o=>'<option value="'+esc(o.id)+'"'+(initial===o.id?' selected':'')+'>'+esc(o.title||o.name)+' · '+esc(o.stage)+'</option>').join('')+'<option value="new" '+(initial==='new'?'selected':'')+'>Create a genuinely new opportunity</option></select><small class="muted">Choose an existing requirement whenever possible. Existing quotes and commercial terms will be preserved.</small></div>'+roleInput('sv-','performed-role','Who performed the survey?')
  +'<div class="survey-grid"><div class="field"><label>Application / area of use</label><input id="sv-application" placeholder="e.g. Palletised goods, loading bays, racking"></div><div class="field"><label>Typical / maximum load</label><input id="sv-load" placeholder="e.g. 2,000 kg"></div><div class="field"><label>Required lift height</label><input id="sv-height" placeholder="e.g. 5.5 metres"></div><div class="field"><label>Operating pattern</label><input id="sv-shifts" placeholder="e.g. Two shifts, 8 hours each"></div><div class="field"><label>Aisle width / operating space</label><input id="sv-aisle" placeholder="Measurements or unknown"></div><div class="field"><label>Existing fleet / machines</label><input id="sv-fleet" placeholder="Make, model, age and quantities"></div><div class="field"><label>Attachments / special requirements</label><input id="sv-attachments" placeholder="Sideshift, clamps, fork extensions…"></div><div class="field"><label>Power / fuel preference</label><input id="sv-power" placeholder="Electric, LPG, diesel, lithium…"></div><div class="field"><label>Charging / refuelling arrangements</label><input id="sv-charging" placeholder="Charging area, opportunity charging, unknown"></div><div class="field"><label>Floor / site conditions</label><input id="sv-floor" placeholder="Indoor/outdoor, gradients, surface"></div></div>'
  +'<div class="field"><label>Other findings, constraints and customer priorities</label><textarea id="sv-notes" rows="4" placeholder="What matters to the customer? Record measurements still to verify, safety issues, timings and decision process."></textarea></div>'
  +'<div class="field"><label>Indicative opportunity value (£, optional)</label><input id="sv-value" type="number" min="0" step="100" placeholder="Leave blank if not yet known"></div>'
- +'<p class="muted cal-hint">FSI will save the survey against the company, create a Qualified opportunity and add a quotation-preparation task. AI Copilot can then structure the findings and help with equipment matching and quotation checks.</p>';
- modal("Record site survey","Capture the operating requirements before preparing a quotation.",body,'<button class="btn" data-close>Cancel</button><button class="primary" data-save-survey="'+esc(eventId)+'">Save survey & create opportunity</button>');
+ +'<p class="muted cal-hint">FSI will save the survey against the company, update the selected opportunity (or create a new one) and retain or add a linked quotation-preparation task. AI Copilot can then structure the findings and help with equipment matching and quotation checks.</p>';
+ modal("Record site survey","Capture the operating requirements before preparing a quotation.",body,'<button class="btn" data-close>Cancel</button><button class="primary" data-save-survey="'+esc(eventId)+'">Save survey & update opportunity</button>');
 }
 async function saveSurvey(eventId){
- const item=state.tasks.find(t=>t.id===eventId),c=item&&company(item.companyId);if(!item||!c)return;
- const val=idValue=>$("#"+idValue)?.value?.trim()||"";
+ const item=state.tasks.find(t=>t.id===eventId),c=item&&company(item.companyId);if(!item||!c||item.surveyActivityId)return toast("Survey already recorded or booking unavailable.");
+ const val=k=>$("#"+k)?.value?.trim()||"",choice=val("sv-opportunity"),existing=choice&&choice!=="new"?state.opportunities.find(o=>o.id===choice&&o.companyId===c.id&&!closedOpportunity(o)):null;
+ if(!choice||choice!=="new"&&!existing)return toast("Select the existing requirement or explicitly create a new one.");
+ if(choice==="new"&&state.opportunities.some(o=>o.companyId===c.id&&!closedOpportunity(o))&&!confirm("Create a separate requirement rather than update an existing open opportunity?"))return;
  const requirements={application:val("sv-application"),load:val("sv-load"),liftHeight:val("sv-height"),shifts:val("sv-shifts"),aisleWidth:val("sv-aisle"),existingFleet:val("sv-fleet"),attachments:val("sv-attachments"),power:val("sv-power"),charging:val("sv-charging"),floor:val("sv-floor"),notes:val("sv-notes")};
  const lines=Object.entries(requirements).filter(([,v])=>v).map(([k,v])=>k.replace(/[A-Z]/g,m=>" "+m.toLowerCase())+": "+v);
  if(!lines.length)return toast("Add at least one survey finding before saving.");
- const summary=lines.join("\n"),now=new Date().toISOString(),activityId=id(),oppId=id(),taskId=id();
- const before=JSON.parse(JSON.stringify(state));
- const activity={id:activityId,companyId:c.id,companyName:name(c),type:"site-survey",title:"Site survey findings",description:"Site survey completed · "+name(c),notes:summary,requirements,appointmentId:item.id,createdAt:now,source:"FSI Calendar"};
+ const entered=val("sv-value"),amount=entered===""?null:Number(entered);if(amount!==null&&(!Number.isFinite(amount)||amount<0))return toast("Enter a valid indicative total or leave it blank.");
+ const summary=lines.join("\n"),now=new Date().toISOString(),activityId=id(),oppId=existing?.id||id(),taskId=id(),performedRole=val("sv-performed-role")||"unknown";
+ const activity={id:activityId,companyId:c.id,companyName:name(c),opportunityId:oppId,type:"site-survey",title:"Site survey findings",description:summary,notes:summary,requirements,appointmentId:item.id,performedRole,createdAt:now,source:"FSI Calendar"};
  state.activities.unshift(activity);
- item.status="completed";item.completedAt=now;item.surveyActivityId=activityId;
- state.opportunities.unshift({id:oppId,title:"Equipment requirement · "+name(c),name:"Equipment requirement · "+name(c),companyId:c.id,companyName:name(c),value:Number(val("sv-value"))||0,stage:"Qualified",status:"open",source:"Site survey",surveyActivityId:activityId,surveyNotes:summary,requirements,createdAt:now,updatedAt:now});
- state.tasks.unshift({id:taskId,title:"Prepare quotation · "+name(c),companyId:c.id,companyName:name(c),type:"quotation",category:"follow-up",dueDate:calBusinessDay(item.dueDate||today(),1),status:"open",notes:"Prepare a quotation using the site survey findings. Review equipment fit, specification, availability and commercial terms.",source:"Site survey",surveyActivityId:activityId,createdAt:now});
+ item.status="completed";item.completedAt=now;item.updatedAt=now;item.surveyActivityId=activityId;item.opportunityId=oppId;
+ const opp=existing||{id:oppId,title:"Equipment requirement · "+name(c),name:"Equipment requirement · "+name(c),companyId:c.id,companyName:name(c),stage:"Qualified",status:"open",source:"Site survey",createdAt:now,stageChangedAt:now};
+ if(!existing)state.opportunities.unshift(opp);
+ if(stageLabel(opp)==="Prospecting"){opp.stage="Qualified";opp.stageChangedAt=now;}
+ if(!opp.qualifiedAt)opp.qualifiedAt=today();
+ if(amount!==null){opp.value=amount;opp.estimateKnown=true;}
+ Object.assign(opp,{surveyActivityId:activityId,surveyNotes:summary,requirements:{...(opp.requirements||{}),...Object.fromEntries(Object.entries(requirements).filter(([,v])=>v))},updatedAt:now});
+ const prior=state.tasks.find(t=>t.companyId===c.id&&t.opportunityId===oppId&&!doneTask(t)&&t.type==="quotation");
+ const needsQuote=!["Quoted","Negotiation"].includes(stageLabel(opp));
+ if(needsQuote&&!prior)state.tasks.unshift({id:taskId,title:"Prepare quotation · "+name(c),companyId:c.id,companyName:name(c),opportunityId:oppId,type:"quotation",category:"follow-up",dueDate:calBusinessDay(item.dueDate||today(),1),status:"open",notes:"Prepare a quotation using the site survey findings. Review equipment fit, specification, availability and commercial terms.",source:"Site survey",surveyActivityId:activityId,createdAt:now});
  const ok=await save();
- if(!ok){state=before;toast("Survey could not be saved. No CRM changes were confirmed.");return;}
+ if(!ok){toast("Survey could not be saved. No CRM changes were confirmed.");return;}
  close();calendarMonth=new Date(calParse(item.dueDate).getFullYear(),calParse(item.dueDate).getMonth(),1);render();
  const copilotUrl="/copilot.html?companyId="+encodeURIComponent(c.id)+"#fsi-survey="+encodeURIComponent(JSON.stringify({notes:summary}));
- modal("Survey saved · opportunity created","The findings are now attached to "+name(c)+". A quotation-preparation task has been added.",'<div class="survey-success"><b>Next step: prepare the quotation</b><p>Open AI Copilot with these survey findings already loaded. Use its survey-structuring and equipment-matching actions before reviewing the commercial proposal.</p><p><b>CRM updates:</b> 1 survey activity, 1 Qualified opportunity and 1 quotation follow-up.</p><a class="primary-link" href="'+copilotUrl+'" target="_blank" rel="noopener">Open survey in AI Copilot ↗</a></div>','<button class="primary" data-close>Done</button>');
+ modal(existing?"Survey saved · opportunity updated":"Survey saved · opportunity created","The findings are attached to "+name(c)+".",'<div class="survey-success"><b>Next step: review the same opportunity</b><p>'+ (needsQuote?(prior?"Existing quotation reminder retained.":"One linked quotation-preparation task added."):"Existing quoted or negotiation stage retained; no new quotation task created.")+'</p><button class="primary" data-opp-edit="'+esc(oppId)+'">Open opportunity</button> <a class="btn" href="'+copilotUrl+'" target="_blank" rel="noopener">Review survey with AI</a></div>','<button class="primary" data-close>Done</button>');
 }
 function valuationModal(eventId){
  const item=state.tasks.find(t=>t.id===eventId),c=item&&company(item.companyId);if(!item||!c)return;
