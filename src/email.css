@@ -1,0 +1,44 @@
+:root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:#172b45;background:#f3f6fb;font-synthesis:none;text-rendering:optimizeLegibility}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(circle at 90% 0%,#e6f2ff 0,transparent 32rem),#f3f6fb}
+.page{max-width:860px;margin:0 auto;padding:28px 24px 48px}
+.topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:54px}
+.brand{display:flex;align-items:center;gap:10px;color:#142d4e;text-decoration:none}
+.brandmark{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:#142d4e;color:white;font-weight:800;font-size:20px}
+.brand strong{display:block;font-size:17px;letter-spacing:.02em}
+.brand small{display:block;margin-top:2px;color:#718096;font-size:9px;letter-spacing:.18em}
+.back{color:#176e8a;text-decoration:none;font-size:14px;font-weight:650}
+.back:hover{text-decoration:underline}
+.intro{margin-bottom:24px}
+.eyebrow{color:#2687a1;font-size:11px;font-weight:800;letter-spacing:.16em}
+h1{margin:10px 0 8px;color:#142d4e;font-size:clamp(30px,5vw,42px);letter-spacing:-.04em}
+.intro p{margin:0;color:#63748a;line-height:1.6}
+.status-card,.composer,.setup-note{border:1px solid #e0e7f0;border-radius:18px;background:#fff;box-shadow:0 12px 32px rgba(24,48,78,.055)}
+.status-card{display:flex;align-items:center;gap:13px;padding:17px 20px;margin:24px 0}
+.status-dot{width:10px;height:10px;flex:none;border-radius:50%;background:#a6b3c2}
+.status-dot.ready{background:#1ba77b;box-shadow:0 0 0 4px #e3f7ef}
+.status-dot.warning{background:#d99326;box-shadow:0 0 0 4px #fff4df}
+.status-card strong{font-size:14px;color:#203955}
+.status-card p{margin:4px 0 0;color:#738197;font-size:13px}
+.composer{padding:28px}
+label{display:block;margin:0 0 8px;color:#3c506b;font-size:13px;font-weight:700}
+input,textarea{width:100%;border:1px solid #d8e1ec;border-radius:10px;padding:12px 14px;margin:0 0 20px;font:inherit;font-size:14px;color:#203955;background:#fbfcfe;outline:none}
+input:focus,textarea:focus{border-color:#2c8aa5;box-shadow:0 0 0 3px rgba(44,138,165,.12);background:#fff}
+textarea{resize:vertical;line-height:1.55}
+.optional{font-weight:400;color:#8997a8}
+.actions{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-top:2px}
+button{border:0;border-radius:10px;padding:13px 22px;color:white;background:#176f8a;font:inherit;font-size:14px;font-weight:750;cursor:pointer;box-shadow:0 5px 14px rgba(23,111,138,.18)}
+button:hover:not(:disabled){background:#105b73}
+button:disabled{background:#aab8c8;box-shadow:none;cursor:not-allowed}
+#send-status{color:#5f7186;font-size:13px}
+#send-status.success{color:#137b5b;font-weight:700}
+#send-status.error{color:#ba4545;font-weight:700}
+.setup-note{margin-top:22px;padding:22px 26px;border-color:#f1dfb9;background:#fffdf8}
+.setup-note h2{margin:0 0 8px;color:#7a561c;font-size:18px}
+.setup-note p,.setup-note li{color:#6c5a3d;font-size:13px;line-height:1.65}
+.setup-note ol{padding-left:20px}
+.setup-note code{padding:2px 5px;border-radius:4px;background:#f2eadb;color:#6b4b17}
+.setup-note .small{font-size:12px;color:#88785e}
+footer{padding:24px 4px 0;color:#94a1b1;font-size:11px;text-align:center}
+@media(max-width:560px){.page{padding:20px 14px 36px}.topbar{margin-bottom:38px}.composer{padding:20px}.status-card{padding:15px}.back{font-size:12px}}
+.company-context,.phone-followup{border:1px solid #dfe7f0;border-radius:14px;background:#fff;padding:17px 20px;margin:18px 0}.company-context strong{display:block;color:#203955;font-size:14px}.company-context p,.phone-followup p{font-size:12px;color:#738197;line-height:1.5;margin:6px 0}.company-context a{display:inline-block;margin-top:5px;color:#167b63;font-size:13px;font-weight:750;text-decoration:none}.phone-followup{background:#f7fbfd;border-color:#d7e7ee}.phone-followup label{margin:7px 0;color:#3c506b}.phone-followup .followup-check{display:flex;align-items:center;gap:9px}.phone-followup input[type="checkbox"]{width:auto;margin:0}.phone-followup input[type="date"]{max-width:250px;margin:0}

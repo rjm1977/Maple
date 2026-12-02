@@ -1,0 +1,1 @@
+{"functions":{"api/state.js":{"maxDuration":15},"api/assistant.js":{"maxDuration":15},"api/demo-company.js":{"maxDuration":15},"api/send-email.js":{"maxDuration":15}}}

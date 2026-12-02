@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#142d4e">
+  <title>Send email | FSI Sales Engine</title>
+  <link rel="stylesheet" href="/email.css">
+</head>
+<body>
+  <main class="page">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="Back to FSI Sales Engine">
+        <span class="brandmark">F</span>
+        <span><strong>FSI</strong><small>SALES ENGINE</small></span>
+      </a>
+      <a class="back" href="/">← Back to CRM</a>
+    </header>
+
+    <section class="intro">
+      <span class="eyebrow">COMMUNICATIONS</span>
+      <h1>Send an email</h1>
+      <p>Send directly from your FSI Gmail account, without leaving the sales workspace.</p>
+    </section>
+
+    <section class="company-context" id="company-context" hidden><strong id="company-context-name">CRM company</strong><p id="company-context-contact"></p><a id="company-context-phone" href="#" hidden>Call contact</a></section>
+
+    <section class="status-card" id="connection-card" aria-live="polite">
+      <span class="status-dot" id="status-dot"></span>
+      <div>
+        <strong id="connection-title">Checking email setup…</strong>
+        <p id="connection-detail">Checking the secure Gmail connection.</p>
+      </div>
+    </section>
+
+    <section class="composer">
+      <form id="email-form">
+        <label for="to">To</label>
+        <input id="to" name="to" type="email" autocomplete="email" placeholder="name@company.co.uk" required>
+
+        <label for="cc">Cc <span class="optional">Optional</span></label>
+        <input id="cc" name="cc" type="email" autocomplete="off" placeholder="name@example.com">
+
+        <label for="subject">Subject</label>
+        <input id="subject" name="subject" type="text" maxlength="200" placeholder="Email subject" required>
+
+        <label for="body">Message</label>
+        <textarea id="body" name="body" rows="9" maxlength="25000" placeholder="Write your message or open this page from an AI-generated draft…" required></textarea>
+
+        <section class="phone-followup" id="phone-followup" hidden><label class="followup-check"><input id="create-phone-followup" type="checkbox" checked> Remind me to phone this contact after sending</label><label for="phone-follow-date">Phone follow-up date</label><input id="phone-follow-date" type="date"><p>FSI will log the email against this company and add the phone reminder to My Work and Road Mode.</p></section>
+        <div class="actions">
+          <button type="submit" id="send-button" disabled>Send email</button>
+          <span id="send-status" role="status" aria-live="polite"></span>
+        </div>
+      </form>
+    </section>
+
+    <section class="setup-note" id="setup-note" hidden>
+      <h2>One setup step remains</h2>
+      <p>Gmail sending is free. The live app needs a Gmail App Password stored as a sensitive Vercel environment variable. It is never entered or stored in this page.</p>
+      <ol>
+        <li>Enable 2-Step Verification on the Gmail account.</li>
+        <li>Create an App Password for the FSI Sales Engine.</li>
+        <li>In Vercel, open this project’s Settings → Environment Variables.</li>
+        <li>Add <code>GMAIL_USER</code> and <code>GMAIL_APP_PASSWORD</code> for Production (and Preview when testing). Mark the password as Sensitive.</li>
+        <li>Redeploy the relevant environment.</li>
+      </ol>
+      <p class="small">Use the 16-character App Password, not your normal Google password. Do not paste it into chat or the email form.</p>
+    </section>
+
+    <footer>FSI v0.13.0 · Gmail SMTP · Email and phone follow-up</footer>
+  </main>
+  <script type="module" src="/email.js"></script>
+</body>
+</html><script async data-explicit-opt-in="true" data-deployment-id="dpl_HDmKjwoxwnV44gzX2bvxNGxXGvrX" src="https://vercel.live/_next-live/feedback/feedback.js"></script><script async data-explicit-opt-in="true" data-deployment-id="dpl_Hf4tJWVYCJ82WdbyyqioFCnbpDUw" src="https://vercel.live/_next-live/feedback/feedback.js"></script><script async data-explicit-opt-in="true" data-deployment-id="dpl_UEJNTXs7ECwVoeAw4BUK5weatuau" src="https://vercel.live/_next-live/feedback/feedback.js"></script>
