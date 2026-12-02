@@ -1,8 +1,8 @@
 (function(){
  function addTools(){
-  document.title=document.title.replace(/v0.14.3/g,"v0.14.3");
+  document.title=document.title.replace(/v0.14.4/g,"v0.14.4");
   const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
-  let node;while((node=walker.nextNode()))node.nodeValue=node.nodeValue.replace(/v0.14.3/g,"v0.14.3");
+  let node;while((node=walker.nextNode()))node.nodeValue=node.nodeValue.replace(/v0.14.4/g,"v0.14.4");
   if(document.getElementById("fsi-tools"))return;
   const box=document.createElement("div");box.id="fsi-tools";
   box.style.cssText="position:fixed;right:18px;bottom:18px;z-index:2147483000;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 30px)";

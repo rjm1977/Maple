@@ -4,7 +4,7 @@ Private business application for South Wales Fork Trucks Hire Ltd.
 
 ## Current release
 
-- **Preview:** v0.14.3 workflow and Company 360 Preview upgrade
+- **Preview:** v0.14.4 workflow and Company 360 Preview upgrade
 - **Production:** v0.12.0 remains protected and unchanged
 - **Production data:** separate from Preview
 - **AI:** Groq free-tier model `openai/gpt-oss-20b`; no paid fallback
