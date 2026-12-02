@@ -1,0 +1,9 @@
+{
+  "name": "fsi-foundation-intelligence",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "dexie": "4.4.7",
+    "echarts": "6.1.0"
+  }
+}
