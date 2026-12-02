@@ -1,0 +1,11 @@
+import assert from "node:assert/strict";
+import {normaliseMarket} from "../src/market.js";
+const now=new Date("2026-12-02T12:00:00Z");
+const row=(id,over={})=>({id:"00000"+id+"-2026",ocid:"ocds-"+id,date:"2026-12-01T10:00:00Z",buyer:{name:"Example Welsh buyer",id:"b"},parties:[{id:"b",roles:["buyer"],address:{locality:"Cardiff"}}],tag:["tender"],tender:{title:"Forklift supply",description:"Electric forklift",status:"active",tenderPeriod:{endDate:"2026-12-20T12:00:00Z"}},...over});
+const a=row("1"),cancel={...a,id:"000011-2026",date:"2026-12-02T10:00:00Z",tag:["tenderCancellation"],tender:{...a.tender,status:"cancelled"}};
+const award=row("2",{tag:["award"],awards:[{status:"active",suppliers:[{name:"Example supplier"}]},{status:"pending",suppliers:[{name:"Not yet awarded"}]}],contracts:[{status:"active",period:{endDate:"2028-01-01T00:00:00Z"}}]});
+const outside=row("3",{buyer:{name:"London buyer",id:"b"},parties:[{id:"b",address:{locality:"London"}}]});
+const irrelevant=row("4",{tender:{title:"Road lighting",description:"Supply of lamps",status:"active"}});
+const valid=row("5");const overdue=row("6",{tender:{title:"Forklift operator training",status:"active",tenderPeriod:{endDate:"2026-12-01T00:00:00Z"}}});
+const results=normaliseMarket([a,cancel,award,outside,irrelevant,valid,overdue],now);
+assert.equal(results.length,4);assert.equal(results[0].id,"ocds-5");assert.equal(results.find(x=>x.id==="ocds-1").stage,"Historical / closed");assert.deepEqual(results.find(x=>x.id==="ocds-2").suppliers,["Example supplier"]);assert.equal(results.find(x=>x.id==="ocds-6").stage,"Deadline passed");assert.ok(results.every(x=>x.sourceUrl.startsWith("https://www.find-tender.service.gov.uk/")));console.log("PASS regional relevance, latest notice supersession, cancellations, deadline distinction, awards and source links");
