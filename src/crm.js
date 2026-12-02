@@ -206,18 +206,18 @@ function commercialFields(prefix,o={}){
  roleInput(prefix,"leadRole","Lead / account ownership",o.leadRole||"unknown")+roleInput(prefix,"originRole","Opportunity origination",o.originRole||"unknown")+roleInput(prefix,"closeRole","Closing contribution",o.closeRole||"unknown")+
  selectField(prefix,"commercialCategory","Service category",[["","Not classified"],...serviceCategories.map(x=>[x,x])],o.commercialCategory)+
  selectField(prefix,"accountWinType","Confirmed commercial outcome",[["","Not confirmed"],["new","First transaction / new account"],["repeat","Repeat business"],["expansion","Existing account expansion"],["renewal","Renewal"]],o.accountWinType)+
- perfField(prefix,"qualifiedAt","Recorded qualification date",String(o.qualifiedAt||"").slice(0,10),"date")+perfField(prefix,"closedAt","Actual won / lost decision date",String(o.closedAt||"").slice(0,10),"date")+perfField(prefix,"bookedValue","Confirmed total booked value (£, not a weekly rate)",o.bookedValue,"number")+'</details>';
+ perfField(prefix,"qualifiedAt","Recorded qualification date",String(o.qualifiedAt||"").slice(0,10),"date")+perfField(prefix,"closedAt","Actual won / lost decision date",String(o.closedAt||"").slice(0,10),"date")+perfField(prefix,"bookedValue","Confirmed total booked value (£, not a weekly rate)",o.bookedValue,"number")+perfField(prefix,"realisedGp","Verified realised gross profit (£; not expected margin)",o.realisedGp,"number").replace('min="0" ',"")+perfField(prefix,"realisedGpDate","Date total realised gross profit confirmed",String(o.realisedGpDate||"").slice(0,10),"date")+'</details>';
 }
 function commercialData(prefix,existing={}){
  const get=k=>$("#"+prefix+k)?.value.trim()||"",data=Object.fromEntries(["leadRole","originRole","closeRole","commercialCategory","accountWinType","qualifiedAt","closedAt"].map(k=>[k,get(k)]));
- data.bookedValue=get("bookedValue")===""?null:Number(get("bookedValue"));
+ data.bookedValue=get("bookedValue")===""?null:Number(get("bookedValue"));data.realisedGp=get("realisedGp")===""?null:Number(get("realisedGp"));data.realisedGpDate=get("realisedGpDate");
  for(const [field,flag] of [["value","estimateKnown"],["probability","probabilityKnown"]]){const raw=get(field);data[flag]=raw!==""&&(Number(raw)!==0||existing[flag]===true||existing[field]===undefined||existing[field]===null);}
  return data;
 }
 function commercialError(data,stage){
  if(data.bookedValue!==null&&(!Number.isFinite(data.bookedValue)||data.bookedValue<0))return "Enter a valid booked total or leave blank.";
- if(["qualifiedAt","closedAt"].some(k=>data[k]&&(!validDate(data[k])||data[k]>today())))return "Use a valid actual date, not a future date.";
- if(data.bookedValue!==null&&stage!=="Won")return "Only a confirmed won opportunity may carry booked value. Clear the amount or mark won.";
+ if(["qualifiedAt","closedAt","realisedGpDate"].some(k=>data[k]&&(!validDate(data[k])||data[k]>today())))return "Use a valid actual date, not a future date.";
+ if(data.bookedValue!==null&&stage!=="Won")return "Only a confirmed won opportunity may carry booked value. Clear the amount or mark won.";if(data.realisedGp!==null&&(!Number.isFinite(data.realisedGp)||stage!=="Won"||!data.realisedGpDate))return "Realised GP needs a valid confirmed amount, date and won stage.";if(data.realisedGp===null&&data.realisedGpDate)return "Enter a verified GP amount or clear its date.";
  return "";
 }
 function evidenceRoleModal(key,rid){
@@ -605,7 +605,7 @@ async function saveOpportunity(oppId){
 }
 async function changeOpportunityStage(oppId,stage){
  const o=state.opportunities.find(x=>x.id===oppId);if(!o||!SALES_STAGES.includes(stage))return;
- if(o.stage==="Won"&&stage!=="Won"&&o.bookedValue!==null&&o.bookedValue!==undefined){render();return toast("Use Edit to review booked value and decision details before reopening a won deal.");}const old={stage:o.stage,status:o.status,stageChangedAt:o.stageChangedAt};if(o.stage!==stage)o.stageChangedAt=new Date().toISOString();o.stage=stage;o.status=["Won","Lost","Deferred"].includes(stage)?stage.toLowerCase():"open";o.updatedAt=new Date().toISOString();
+ if(o.stage==="Won"&&stage!=="Won"&&(o.bookedValue!=null||o.realisedGp!=null)){render();return toast("Use Edit to review booked value and decision details before reopening a won deal.");}const old={stage:o.stage,status:o.status,stageChangedAt:o.stageChangedAt};if(o.stage!==stage)o.stageChangedAt=new Date().toISOString();o.stage=stage;o.status=["Won","Lost","Deferred"].includes(stage)?stage.toLowerCase():"open";o.updatedAt=new Date().toISOString();
  if(await save()){render();toast("Opportunity moved to "+stage+".");}else{Object.assign(o,old);render();toast("Stage change was not saved.");}
 }
 async function makePrimaryContact(contactId){
