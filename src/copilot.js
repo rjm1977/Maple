@@ -1,6 +1,6 @@
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 let state=null,companyId="",last=null,version=null;
-let aiBusy=false,crmBusy=false,rateLimitedUntil=0;
+let aiBusy=false,crmBusy=false,rateLimitedUntil=0,cooldownReason="Free AI limit reached.";
 const aiCache=new Map();
 const aiWorkRuns=[];
 let aiWorkSequence=0;
@@ -74,13 +74,13 @@ $$("[data-ai]").forEach(b=>b.addEventListener("click",async()=>{
   const body={companyId,action:b.dataset.ai,replyText:$("#reply").value.slice(0,1200),surveyNotes:$("#survey").value.slice(0,1800),quoteText:$("#quote").value.slice(0,1400)};
   const key=JSON.stringify([version,body]),cached=aiCache.get(key);
   if(cached&&cached.expires>Date.now()){last=cached.result;render(last);finishAiWork(work,"ready","Reused recent AI analysis; no additional request.");$("#status").textContent="Cached AI analysis ready. Review the facts before acting.";return;}
-  const fallback=()=>{last=localChecklist(body.action,body);render(last);finishAiWork(work,"ready","Manual checklist only; no AI result.");$("#status").textContent="Free AI limit reached. Manual checklist available; try AI again after the cooldown.";};
+  const fallback=()=>{last=localChecklist(body.action,body);render(last);finishAiWork(work,"ready","Manual checklist only; no AI result.");$("#status").textContent=cooldownReason+" Manual checklist available; try AI again after the cooldown.";};
   if(Date.now()<rateLimitedUntil){fallback();return;}
   $("#status").textContent="Asking Groq free-tier model…";
   let response;
   try{response=await api("/api/assistant",body);}
-  catch(e){if(e.status===429){const seconds=Number(e.retryAfter),date=Date.parse(e.retryAfter||"");rateLimitedUntil=Date.now()+Math.max(60000,Number.isFinite(seconds)&&seconds>0?seconds*1000:Number.isFinite(date)?date-Date.now():60000);fallback();return;}throw e;}
-  if(!response.result||typeof response.result!=="object"||Array.isArray(response.result))throw Error("AI returned an invalid response.");
+  catch(e){if(e.status===429){const seconds=Number(e.retryAfter),date=Date.parse(e.retryAfter||"");rateLimitedUntil=Date.now()+Math.max(60000,Number.isFinite(seconds)&&seconds>0?seconds*1000:Number.isFinite(date)?date-Date.now():60000);cooldownReason="Free AI limit reached.";}else{rateLimitedUntil=Date.now()+30000;cooldownReason="AI provider unavailable or response incomplete.";}fallback();return;}
+  if(!response.result||typeof response.result!=="object"||Array.isArray(response.result)){rateLimitedUntil=Date.now()+30000;cooldownReason="AI returned an invalid response.";fallback();return;}
   last=response.result;cacheResult(key,last);render(last);finishAiWork(work,"ready","Prepared for your review. No email was sent and no CRM record was changed.");$("#status").textContent="Analysis ready. Review facts and confirm assumptions before acting.";
  }catch(e){finishAiWork(work,"failed",e.message);$("#status").textContent=e.message+" No record was changed.";}
  finally{aiBusy=false;update();}
