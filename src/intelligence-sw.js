@@ -1,4 +1,4 @@
-const CACHE="fsi-intelligence-v1";
+const CACHE="fsi-intelligence-v2";
 const files=["/intelligence-lab.html","/intelligence-lab.css","/intelligence-lab.js","/style.css","/supercharge.js","/vendor/dexie.js","/vendor/echarts.js"];
 self.addEventListener("install",e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(files)).then(()=>self.skipWaiting())));
 self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith("fsi-intelligence-")&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));

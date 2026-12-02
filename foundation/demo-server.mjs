@@ -8,6 +8,7 @@ import {openStore,FoundationError} from "./store.mjs";
 import {demoState} from "./demo-seed.mjs";
 import {marketScan} from "../src/market.js";
 import {matchStock,requirementsFromState} from "../src/supercharge.js";
+import {normaliseStockFocus} from "../src/commercial-loop.js";
 const root=resolve(dirname(fileURLToPath(import.meta.url)),"../src");
 const dir=resolve(process.env.FSI_DEMO_DIR||"./.fsi-demo-db");mkdirSync(dir,{recursive:true,mode:0o700});
 const port=Number(process.env.PORT||8080),host=process.env.HOST||"127.0.0.1";
@@ -45,6 +46,15 @@ const srv=createServer(async(req,res)=>{
   if(path==="/api/foundation"&&req.method==="GET"){store=session(req,res);const a=store.audit();return reply(res,200,{engine:"SQLite",mode:"Fictional demo",transactions:a.length,workspaceId:a[0]?.version||null,lastChanges:a.at(-1)?.changes||null});}
   if(path==="/api/memory"&&req.method==="GET"){store=session(req,res);const q=new URL(req.url,"http://localhost").searchParams.get("q")||"";return reply(res,200,{results:store.search(q.slice(0,200))});}
   if(path==="/api/reverse"&&req.method==="POST"){store=session(req,res);const machine=await body(req);return reply(res,200,{results:matchStock(machine,requirementsFromState(store.read().state)).slice(0,40)});}
+  if(path==="/api/stock-focus"&&req.method==="POST"){
+   if(req.headers["sec-fetch-site"]==="cross-site"||!String(req.headers["content-type"]).startsWith("application/json"))throw new FoundationError(403,"Invalid origin.");
+   store=session(req,res);const b=await body(req);const a=store.audit(),current=store.read();
+   if(!b||b.workspaceId!==a[0]?.version||b.version!==current.version)throw new FoundationError(409,"Workspace changed; reload before saving.");
+   const stock=b.stock===null?null:normaliseStockFocus(b.stock);
+   if(b.stock!==null&&!stock)throw new FoundationError(400,"Enter a stock name, capacity, lift height and valid power source.");
+   current.state.settings.stockFocus=stock;const saved=store.write(current.state,current.version);
+   return reply(res,200,{saved:true,version:saved.version});
+  }
   if(path==="/api/capture"&&req.method==="POST"){
    if(req.headers["sec-fetch-site"]==="cross-site"||!String(req.headers["content-type"]).startsWith("application/json"))throw new FoundationError(403,"Invalid origin.");
    store=session(req,res);const n=await body(req),a=store.audit();

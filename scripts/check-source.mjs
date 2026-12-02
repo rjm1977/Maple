@@ -12,7 +12,13 @@ const jsFiles = [
   "src/revenue.js",
   "src/market.js",
   "src/api/market.js",
-  "src/performance-ui.js"
+  "src/performance-ui.js",
+  "src/commercial-loop.js",
+  "src/supercharge.js",
+  "src/intelligence-lab.js",
+  "src/intelligence-sw.js",
+  "foundation/demo-server.mjs",
+  "foundation/store.mjs"
 ];
 
 for (const file of jsFiles) {

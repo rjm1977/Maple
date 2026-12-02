@@ -1,22 +1,23 @@
 name: Source checks
-
 on:
   push:
     branches:
       - feature/fsi-2.0-workqueue-company360
-
+      - feature/fsi-sql-foundation
+      - feature/fsi-foundation-sqlite-poc
 permissions:
   contents: read
-
 jobs:
   source-checks:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out source
-        uses: actions/checkout@v4
-      - name: Set up Node
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: "22"
-      - name: Check source syntax and FSI release invariants
-        run: node scripts/check-source.mjs
+          node-version: "24"
+      - run: node scripts/check-source.mjs
+      - if: github.ref == 'refs/heads/feature/fsi-sql-foundation'
+        run: |
+          node scripts/foundation-smoke.mjs
+          node scripts/supercharge-smoke.mjs
+          node scripts/commercial-loop-smoke.mjs
