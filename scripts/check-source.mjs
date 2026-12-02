@@ -7,7 +7,12 @@ const jsFiles = [
   "src/copilot.js",
   "src/email.js",
   "src/road.js",
-  "src/api/email-status.js"
+  "src/api/email-status.js",
+  "src/radar.js",
+  "src/revenue.js",
+  "src/market.js",
+  "src/api/market.js",
+  "src/performance-ui.js"
 ];
 
 for (const file of jsFiles) {
@@ -25,8 +30,8 @@ const assert = (condition, message) => {
   if (!condition) throw new Error(message);
 };
 
-assert(pkg.version === "0.14.4", "Package version must be 0.14.4");
-assert(index.includes("v0.14.4"), "Main page must show v0.14.4");
+assert(/^\d+\.\d+\.\d+$/.test(pkg.version), "Package must use a semantic version");
+assert(index.includes("v"+pkg.version), "Main page must match the package version");
 assert(index.includes("<span>Prospecting</span>"), "Main navigation must identify Prospecting");
 assert(index.includes("<span>Accounts</span>"), "Main navigation must retain Accounts");
 assert(crm.includes('$$("[data-task-complete]").forEach'), "All Complete controls must be bound");
