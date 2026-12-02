@@ -20,6 +20,36 @@ function normalise(source) {
   state.settings = { ...EMPTY.settings, ...(object(source.settings) ? source.settings : {}) };
   return state;
 }
+// Reject corrupt snapshots before any cloud write. Existing stored records are never silently deleted.
+export function validateStateIntegrity(state) {
+  const companyIds = new Set(state.companies.map(x => x.id));
+  const mustLink = new Set(["contacts","sites","equipment","opportunities"]);
+  const primary = new Set();
+  for (const key of COLLECTIONS) {
+    const ids = new Set();
+    for (const row of state[key]) {
+      if (typeof row.id !== "string" || !row.id.trim() || ids.has(row.id)) throw new Error("Missing or duplicate ID in " + key);
+      ids.add(row.id);
+      if (key !== "companies") {
+        const linked = row.companyId !== undefined && row.companyId !== null && row.companyId !== "";
+        if ((linked || mustLink.has(key)) && !companyIds.has(row.companyId)) throw new Error("Missing company link in " + key);
+      }
+      if (key === "contacts" && row.isPrimary) {
+        if (primary.has(row.companyId)) throw new Error("Multiple primary contacts for one company");
+        primary.add(row.companyId);
+      }
+      if (key === "opportunities") {
+        for (const field of ["value","quotedValue","grossProfit","probability","quantity","quoteValidity"]) {
+          const v = row[field];
+          if (v == null || v === "") continue;
+          if ((typeof v !== "number" && typeof v !== "string") || !Number.isFinite(Number(v)) || Number(v) < 0) throw new Error("Invalid opportunity " + field);
+          if (field === "probability" && Number(v) > 100) throw new Error("Invalid opportunity probability");
+          if (["quantity","quoteValidity"].includes(field) && !Number.isInteger(Number(v))) throw new Error("Invalid opportunity " + field);
+        }
+      }
+    }
+  }
+}
 function respond(res, status, payload) {
   res.statusCode = status;
   res.setHeader("Content-Type", "application/json; charset=utf-8");
@@ -76,8 +106,8 @@ export function createHandler(storage = { get, head, put }, pathname = PATH) {
       catch { return respond(res, 400, { error: "Invalid JSON." }); }
       if (!object(body) || !object(body.state) || !Object.hasOwn(body, "version")) return respond(res, 400, { error: "State and version are required." });
       let next;
-      try { next = normalise(body.state); }
-      catch { return respond(res, 400, { error: "Invalid CRM state. No records were changed." }); }
+      try { next = normalise(body.state); validateStateIntegrity(next); }
+      catch (e) { return respond(res, 400, { error: "Invalid CRM state: " + (e?.message || "validation failed") + ". No records were changed." }); }
       const current = await read();
       if (current.exists ? !sameTag(body.version, current.version) : body.version !== null) {
         return respond(res, 409, { error: "The CRM has changed since it was loaded. Reload before saving again." });
