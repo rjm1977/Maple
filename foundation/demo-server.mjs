@@ -1,7 +1,7 @@
 // DEMO ONLY. Never expose employer or customer records here.
 import {createServer} from "node:http";
 import {randomBytes} from "node:crypto";
-import {mkdirSync,readFileSync,statSync} from "node:fs";
+import {mkdirSync,readFileSync,statSync,readdirSync} from "node:fs";
 import {resolve,dirname,extname,join} from "node:path";
 import {fileURLToPath} from "node:url";
 import {openStore,FoundationError} from "./store.mjs";
@@ -17,6 +17,7 @@ function session(req,res,create=false){
  let id=token(req);
  if(!existing(id)){
   if(!create)throw new FoundationError(401,"Open the demo first.");
+  if(readdirSync(dir).filter(x=>x.endsWith(".sqlite")).length>=128)throw new FoundationError(503,"Demo session capacity reached.");
   id=randomBytes(32).toString("hex");
   const s=openStore(join(dir,id+".sqlite"));try{s.write(demoState(),null);}finally{s.close();}
   res.setHeader("Set-Cookie",cookieName+"="+id+"; Path=/; HttpOnly; Secure; SameSite=Strict");
@@ -46,7 +47,7 @@ const srv=createServer(async(req,res)=>{
   if(path.startsWith("/api/")||req.method!=="GET")return reply(res,403,{error:"Not enabled in demo"});
   const file=resolve(root,path==="/"?"index.html":path.slice(1));if(dirname(file)!==root||!types[extname(file)])return reply(res,404,{error:"Not found"});
   let data;try{data=readFileSync(file);}catch{return reply(res,404,{error:"Not found"});}
-  if(extname(file)===".html")data=Buffer.from(data.toString().replace("<body>",'<body><div style="position:relative;background:#dceee8;color:#143e38;padding:8px 12px;text-align:center;font:600 12px system-ui">FSI FOUNDATION | SQLite database · fictional records only · temporary demonstration · no live AI or email</div>'));
+  if(extname(file)===".html")data=Buffer.from(data.toString().replace("<body>",'<body><div style="position:relative;background:#dceee8;color:#143e38;padding:8px 12px;text-align:center;font:600 12px system-ui">FSI FOUNDATION | SQLite database · fictional records only · temporary demonstration · no live AI, email or market feeds</div>'));
   return reply(res,200,data,types[extname(file)]);
  }catch(e){if(e instanceof FoundationError)return reply(res,e.status,{error:e.message});console.error("Foundation demo error",e.name);return reply(res,500,{error:"Save or read not confirmed; reload before retrying."});}
  finally{store?.close();}
