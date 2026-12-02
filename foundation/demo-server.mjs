@@ -60,7 +60,7 @@ const srv=createServer(async(req,res)=>{
   if(path==="/api/assistant"&&req.method==="GET")return reply(res,200,{configured:false,demoEnabled:false,model:"offline demo"});
   if(path==="/api/email-status"&&req.method==="GET")return reply(res,200,{emailConfigured:false});
   if(path==="/api/market"&&req.method==="GET"){const data=await marketScan();return reply(res,data.pages?200:503,data);}
-  const vendors={"/vendor/dexie.js":"dexie/dist/dexie.min.js","/vendor/echarts.js":"echarts/dist/echarts.min.js"};if(req.method==="GET"&&Object.hasOwn(vendors,path)){return reply(res,200,readFileSync(resolve(dirname(fileURLToPath(import.meta.url)),"node_modules",vendors[path])),"text/javascript; charset=utf-8");}
+  const vendors={"/vendor/dexie.js":"dexie/dist/dexie.min.js","/vendor/echarts.js":"echarts/dist/echarts.min.js","/vendor/pdf.mjs":"pdfjs-dist/build/pdf.mjs","/vendor/pdf.worker.mjs":"pdfjs-dist/build/pdf.worker.mjs"};if(req.method==="GET"&&Object.hasOwn(vendors,path)){return reply(res,200,readFileSync(resolve(dirname(fileURLToPath(import.meta.url)),"node_modules",vendors[path])),"text/javascript; charset=utf-8");}
   if(path.startsWith("/api/")||req.method!=="GET")return reply(res,403,{error:"Not enabled in demo"});
   const file=resolve(root,path==="/"?"index.html":path.slice(1));if(dirname(file)!==root||!types[extname(file)])return reply(res,404,{error:"Not found"});
   let data;try{data=readFileSync(file);}catch{return reply(res,404,{error:"Not found"});}
