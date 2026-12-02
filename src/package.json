@@ -3,6 +3,9 @@
   "version": "0.14.0",
   "private": true,
   "type": "module",
+  "scripts": {
+    "check": "node scripts/check-source.mjs"
+  },
   "dependencies": {
     "@vercel/blob": "2.9.0"
   }

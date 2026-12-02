@@ -1,0 +1,22 @@
+name: Source checks
+
+on:
+  push:
+    branches:
+      - feature/fsi-2.0-workqueue-company360
+
+permissions:
+  contents: read
+
+jobs:
+  source-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check source syntax and FSI release invariants
+        run: node scripts/check-source.mjs

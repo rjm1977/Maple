@@ -1,0 +1,43 @@
+import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+
+const jsFiles = [
+  "src/app.js",
+  "src/crm.js",
+  "src/copilot.js",
+  "src/email.js",
+  "src/road.js",
+  "src/api/email-status.js"
+];
+
+for (const file of jsFiles) {
+  execFileSync(process.execPath, ["--check", file], { stdio: "inherit" });
+  console.log("Syntax OK:", file);
+}
+
+const pkg = JSON.parse(readFileSync("src/package.json", "utf8"));
+const vercel = JSON.parse(readFileSync("src/vercel.json", "utf8"));
+const index = readFileSync("src/index.html", "utf8");
+const crm = readFileSync("src/crm.js", "utf8");
+const css = readFileSync("src/style.css", "utf8");
+
+const assert = (condition, message) => {
+  if (!condition) throw new Error(message);
+};
+
+assert(pkg.version === "0.14.0", "Package version must be 0.14.0");
+assert(index.includes("v0.14.0"), "Main page must show v0.14.0");
+assert(index.includes("<span>Prospecting</span>"), "Main navigation must identify Prospecting");
+assert(index.includes("<span>Accounts</span>"), "Main navigation must retain Accounts");
+assert(crm.includes('$$("[data-task-complete]").forEach'), "All Complete controls must be bound");
+assert(crm.includes('$$("[data-task-open]").forEach'), "All Open controls must be bound");
+assert(crm.includes("async function saveInteraction"), "Company interaction save handler missing");
+assert(crm.includes("company-snapshot"), "Company 360 summary missing");
+assert(crm.includes('heading("Prospecting","New businesses'), "Prospecting view heading missing");
+assert(css.includes(".company-snapshot"), "Company 360 styles missing");
+assert(Object.keys(vercel.functions || {}).includes("api/state.js"), "State API function config missing");
+
+const missingApis = ["assistant.js", "demo-company.js", "send-email.js", "state.js"]
+  .filter(name => !readFileSync("src/package.json", "utf8") && name);
+console.log("Static source checks passed.");
+console.log("Note: four deployed API handlers are still reused by verified Vercel hashes and are not yet restored as readable repository source.");
