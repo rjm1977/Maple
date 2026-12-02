@@ -10,7 +10,7 @@ export function commercialAlerts(state,today){
  if(!validDate(today))return [];
  const alerts=[],companies=new Map(state.companies.map(c=>[c.id,c])),open=new Map(),latest=new Map();
  for(const t of state.tasks)if(t.companyId&&!closedTask(t)){const arr=open.get(t.companyId)||[];arr.push(t);open.set(t.companyId,arr);}
- for(const a of state.activities){if(["prospect-created","system","ai-review"].includes(String(a.type)))continue;const day=dateOnly(a.createdAt);if(day&&day<=today&&day>(latest.get(a.companyId)||""))latest.set(a.companyId,day);}
+ for(const a of state.activities){if(["prospect-created","system","ai-review","market-signal","sale-decision"].includes(String(a.type)))continue;const day=dateOnly(a.createdAt);if(day&&day<=today&&day>(latest.get(a.companyId)||""))latest.set(a.companyId,day);}
  const push=(companyId,key,title,reason,priority,date="")=>{if(!companies.has(companyId))return;const tasks=open.get(companyId)||[];alerts.push({id:key,companyId,companyName:name(companies.get(companyId)),title,reason,priority,date,existingActions:tasks.length});};
  for(const o of state.opportunities){if(closedDeal(o))continue;const stage=String(o.stage||"").toLowerCase();
   if(stage==="quoted"||stage==="negotiation"){const q=dateOnly(o.quotedAt),age=distance(q,today);if(age!==null&&age>=14)push(o.companyId,"quote:"+o.id,"Review outstanding quotation",text(o.title||o.name)+" · "+age+" days since recorded quote date.",age>=30?1:2,q);else if(!q)push(o.companyId,"quote-date:"+o.id,"Confirm quotation date",text(o.title||o.name)+" · No quotation date recorded; age unknown.",4);}
