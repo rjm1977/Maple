@@ -27,7 +27,7 @@ const openTaskCount=()=>state.tasks.filter(t=>!doneTask(t)).length;
 const actionDraftKey="fsi-action-draft-v1";
 function readActionDraft(cid){try{return JSON.parse(sessionStorage.getItem(actionDraftKey)||"{}")[cid]||null;}catch{return null;}}
 function writeActionDraft(cid,data){try{const drafts=JSON.parse(sessionStorage.getItem(actionDraftKey)||"{}");if(data)drafts[cid]=data;else delete drafts[cid];sessionStorage.setItem(actionDraftKey,JSON.stringify(drafts));return true;}catch{return false;}}
-function captureActionDraft(){if(!interactionCompany||!$("#interaction-title"))return;const value=k=>$("#interaction-"+k)?.value||"";const data={activityId:interactionActivityId,type:value("type"),title:value("title"),notes:value("notes"),next:value("next"),date:value("date"),complete:value("complete")};const stored=writeActionDraft(interactionCompany,data);$("#interaction-draft-status").textContent=stored?"Draft retained in this browser tab until saved.":"Draft storage unavailable; keep this page open.";}
+function captureActionDraft(){if(!interactionCompany||!$("#interaction-title"))return;const value=k=>$("#interaction-"+k)?.value||"";const data={activityId:interactionActivityId,type:value("type"),outcome:value("outcome"),title:value("title"),notes:value("notes"),next:value("next"),date:value("date"),complete:value("complete")};const stored=writeActionDraft(interactionCompany,data);$("#interaction-draft-status").textContent=stored?"Draft retained in this browser tab until saved.":"Draft storage unavailable; keep this page open.";}
 async function interactionModal(taskId="",initialType=""){
  const c=company(selected);if(!c)return;
  interactionCompany=c.id;const previous=readActionDraft(c.id),saved=previous&&state.activities.some(a=>a.id===previous.activityId&&a.companyId===c.id);
@@ -38,29 +38,32 @@ async function interactionModal(taskId="",initialType=""){
  const task=tasks.find(t=>t.id===taskId);
  const kind=initialType||({call:"call","intro email":"email","customer-visit":"site-visit"}[String(task?.eventType||task?.type||"").toLowerCase()])||"call";
  const types=[["call","Telephone call"],["email","Email / correspondence"],["meeting","Meeting"],["site-visit","Site visit"],["note","General note"]];
- const chosen=pending?.complete||task?.id||"";
- modal("Record outcome",esc(name(c))+" · Record once, move the work forward.",
+ const chosen=pending?.complete||task?.id||"";const contact=primaryContact(c.id),phone=String(contact?.phone||"").trim();
+ modal("Record outcome",name(c)+" · Record once, move the work forward.",
  '<p class="muted" id="interaction-draft-status">'+(pending?"Recovered an unsaved draft from this tab.":"Your draft stays in this tab if you refresh.")+'</p>'
  +'<div class="field"><label>Interaction type</label><select id="interaction-type">'+types.map(([k,label])=>'<option value="'+k+'"'+(k===(pending?.type||kind)?" selected":"")+'>'+label+'</option>').join("")+'</select></div>'
- +'<div class="field"><label>What happened? (notes or subject required)</label><textarea id="interaction-notes" rows="4" placeholder="Dictate or type what happened, requirements and the next step.">'+esc(pending?.notes||"")+'</textarea></div>'
+ +(phone?'<p><a class="btn" href="tel:'+esc(phone.replace(/[^+0-9]/g,""))+'">Call '+esc(contact?.name||name(c))+' · '+esc(phone)+'</a></p>':"")
+ +'<div class="field" id="call-outcome-field"><label>Call result (optional)</label><select id="interaction-outcome">'+[["","Choose result"],["connected","Spoke to contact"],["no-answer","No answer"],["voicemail","Left voicemail"],["callback","Requested callback"],["not-interested","Not interested"]].map(([v,label])=>'<option value="'+v+'"'+(v===(pending?.outcome||"")?" selected":"")+'>'+label+'</option>').join("")+'</select></div>'
+ +'<div class="field"><label>What happened? (notes or subject required unless call result selected)</label><textarea id="interaction-notes" rows="4" placeholder="Dictate or type what happened, requirements and the next step.">'+esc(pending?.notes||"")+'</textarea></div>'
  +'<div class="field"><label>Short subject (optional)</label><input id="interaction-title" value="'+esc(pending?.title||task?.title||"")+'"></div>'
  +'<div class="field"><label>Complete an existing action (optional)</label><select id="interaction-complete"><option value="">Leave existing actions open</option>'+tasks.map(t=>'<option value="'+esc(t.id)+'"'+(t.id===chosen?" selected":"")+'>'+esc(t.title||"Follow-up")+' · '+esc(t.dueDate||"No date")+'</option>').join("")+'</select></div>'
  +'<div class="field"><label>Next action (optional)</label><input id="interaction-next" value="'+esc(pending?.next||"")+'" placeholder="e.g. Send quotation or arrange site survey"></div>'
  +'<div class="field"><label>Next action due date</label><input id="interaction-date" type="date" value="'+esc(pending?.date||day(2))+'"></div>',
  '<button class="btn" data-close>Keep draft & close</button><button class="btn" data-discard-outcome>Discard draft</button><button class="primary" data-save-interaction>Save outcome & next action</button>');
+ const updateCallField=()=>{$("#call-outcome-field").hidden=$("#interaction-type").value!=="call";};updateCallField();$("#interaction-type").addEventListener("change",updateCallField);
  for(const input of $$("#modal input,#modal select,#modal textarea")){input.addEventListener("input",captureActionDraft);input.addEventListener("change",captureActionDraft);}
 }
 async function saveInteraction(){
  const c=company(interactionCompany);if(!c||selected!==c.id)return toast("Open the correct company record before saving.");
  const value=k=>$("#interaction-"+k)?.value?.trim()||"",typeValue=value("type")||"note",notes=value("notes"),next=value("next"),due=value("date"),title=value("title")||({"call":"Telephone call","email":"Correspondence","meeting":"Meeting","site-visit":"Site visit","note":"General note"}[typeValue]||"Interaction");
- if(!notes&&!value("title"))return toast("Record a few words about what happened.");
+ const outcome=typeValue==="call"?value("outcome"):"";if(!notes&&!value("title")&&!outcome)return toast("Record a few words or select a call result.");
  if(next&&!due)return toast("Choose a date for the next action.");
  const taskId=value("complete"),task=taskId?state.tasks.find(t=>t.id===taskId&&t.companyId===c.id&&!doneTask(t)):null;
  if(taskId&&!task)return toast("The selected action is no longer open. Reload and review before saving.");
  captureActionDraft();
  if(state.activities.some(a=>a.id===interactionActivityId&&a.companyId===c.id)){writeActionDraft(c.id,null);close();render();return toast("This outcome is already saved.");}
  const now=new Date().toISOString(),activityId=interactionActivityId;
- state.activities.unshift({id:activityId,companyId:c.id,companyName:name(c),type:typeValue,title,subject:title,description:notes,notes,source:"company-record",completedTaskId:task?.id||"",createdAt:now,updatedAt:now});
+ state.activities.unshift({id:activityId,companyId:c.id,companyName:name(c),type:typeValue,title,subject:title,description:([{"connected":"Spoke to contact","no-answer":"No answer","voicemail":"Left voicemail","callback":"Requested callback","not-interested":"Not interested"}[outcome],notes].filter(Boolean).join(" · ")),notes,outcome,source:"company-record",completedTaskId:task?.id||"",createdAt:now,updatedAt:now});
  if(task){task.status="completed";task.completedAt=now;task.updatedAt=now;task.outcomeActivityId=activityId;}
  if(next)state.tasks.unshift({id:activityId+"-next",companyId:c.id,companyName:name(c),title:next,dueDate:due,status:"open",type:"follow-up",sourceActivityId:activityId,createdAt:now,updatedAt:now});
  if(await save()){writeActionDraft(c.id,null);close();render();toast("Outcome saved"+(task?", original action completed":"")+(next?", next action created":"")+".");}
@@ -72,7 +75,7 @@ function openTaskOutcome(taskId){
  const c=company(task.companyId);if(!c){openCalendarEvent(taskId);return;}
  view=type(c)==="customer"?"farming":"crm";tab="prospects";selected=c.id;render();interactionModal(taskId);
 }
-function rescheduleModal(taskId){const task=state.tasks.find(t=>t.id===taskId&&!doneTask(t));if(!task)return;modal("Reschedule action",esc(task.title||"Follow-up"),'<div class="field"><label>New due date</label><input id="reschedule-date" type="date" value="'+esc(task.dueDate&&task.dueDate>=today()?task.dueDate:day(1))+'"></div>','<button class="btn" data-close>Cancel</button><button class="primary" data-reschedule-save="'+esc(taskId)+'">Save date</button>');}
+function rescheduleModal(taskId){const task=state.tasks.find(t=>t.id===taskId&&!doneTask(t));if(!task)return;modal("Reschedule action",task.title||"Follow-up",'<div class="field"><label>New due date</label><input id="reschedule-date" type="date" value="'+esc(task.dueDate&&task.dueDate>=today()?task.dueDate:day(1))+'"></div>','<button class="btn" data-close>Cancel</button><button class="primary" data-reschedule-save="'+esc(taskId)+'">Save date</button>');}
 async function rescheduleTask(taskId){const task=state.tasks.find(t=>t.id===taskId&&!doneTask(t)),due=$("#reschedule-date")?.value;if(!task||!due)return toast("Choose an open action and a date.");task.dueDate=due;task.updatedAt=new Date().toISOString();if(await save()){close();render();toast("Action rescheduled.");}}
 async function completeTask(taskId){
  const task=state.tasks.find(t=>t.id===taskId);
