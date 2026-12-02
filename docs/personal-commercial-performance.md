@@ -65,3 +65,43 @@ Default to the most useful six visuals (monthly results, pipeline, conversion, a
 - Verify period filters, personal/shared attribution, drill-down record sets, mobile readability and correct financial units.
 - Confirm recording one valid activity or deal once updates all applicable visuals from the same underlying records; no manual duplicate reporting.
 - Keep latest production unchanged until a tested deployment is ready; current Vercel daily deployment restriction still applies.
+
+
+## Enterprise-inspired commercial intelligence centre
+Design research (2 December 2026): Salesforce Pipeline Inspection and Account Plans; HubSpot Sales Workspace; Pipedrive stage-specific deal rotting; Gong deal likelihood and evidence; Clari Forecast; Microsoft Dynamics 365 Sales Accelerator. These are reference concepts, not dependencies or claims that FSI has equivalent predictive accuracy. Sources:
+- https://help.salesforce.com/s/articleView?id=sales.pipeline_inspection.htm&language=en_US
+- https://trailhead.salesforce.com/content/learn/modules/sell-smarter-with-pipeline-inspection/understand-pipeline-health-with-metrics-and-charts
+- https://help.salesforce.com/s/articleView?id=account_plans_overview.htm&language=en_US&type=5
+- https://knowledge.hubspot.com/prospecting/review-sales-activity-in-the-sales-workspace
+- https://support.pipedrive.com/en/article/the-rotting-feature
+- https://help.gong.io/docs/explainer-about-deal-likelihood-scores
+- https://www.clari.com/products/forecast/
+- https://learn.microsoft.com/en-us/dynamics365/sales/sales-accelerator-intro
+
+### Three-screen interaction architecture
+Keep My Work (operate today), Accounts (develop relationships and territory), and Performance (manage results and career evidence) as the primary commercial perspectives. Existing opportunity pipeline, calendar, equipment and company record remain available as detail views. No duplicate data entry, shadow databases or new standalone AI tabs. Retain familiar navigation and add progressively disclosed sections; avoid breaking current routes. Design for desktop portfolio review and mobile one-thumb action capture. Use the existing navy/teal workspace, restrained amber risk, red genuinely overdue and neutral unknown. All statuses use textual labels and accessible contrast.
+
+### 1. Pipeline bridge (change, not merely totals)
+Show opening open-pipeline estimated total plus new/reopened deals, increases, less reductions, won/lost/deferred exits, equals closing open-pipeline estimated total. For a period-specific forecast cohort separately account for deals moved in/out of the close window. Do not count a slipped date as lost revenue or remove it from the all-open bridge. Persist opportunity event history with before/after amounts, stages, close dates, probabilities, actor, timestamp and unique event identity; initial snapshot establishes baseline, no invented historic changes. Include missing/unknown value counts and reconciled totals. Each waterfall segment opens the exact contributing opportunities and explains changes. Provide comparable monthly snapshots with clear period/date/currency/basis. Reopening, cancellation and backdated corrections require audit evidence. Keep weighted forecast separate from actual booked/invoiced results.
+
+### 2. Account opportunity matrix (whitespace / farming evolved)
+Extend existing Accounts view with a compact, filterable matrix: account x truck sale/replacement, hire, service, thorough examination, training, parts/attachments, warehouse solutions. A cell shows verified current business, evidenced potential need, recorded renewal/service due, confirmed not applicable, or unknown (not proof of non-use or demand). Store explicit product/service category and coverage evidence on existing opportunities and equipment/customer relationships. Clicking opens the relevant company records and allows one approved next action. Include last meaningful contact, next action, attributed commercial value and evidence dates. No invented cross-sell values, no assumption that lack of a record means no supplier. Filter by territory/industry/customer type/urgency. Distinguish equipment records from service-category coverage. Existing account list remains available.
+
+### 3. Guided selling / priority cockpit
+Use My Work's single queue. Surface a short configurable top-priority list based on dated commitments, recorded near-term renewals, overdue quotes and stalled opportunities; show reason, source, actual known amount or "unpriced", existing tasks and next action. Do not fabricate probability, urgency or impact scores. Show the full underlying queue via filters. Prioritise actual customer commitments before speculative value and reserve configurable prospecting time. Allow open, record outcome, reschedule or dismiss/review an insight; do not create duplicate tasks. Rule calculations run without AI costs. AI only on request for preparation, drafting and review of evidence-backed proposals. A daily/weekly digest should initially be generated on opening the workspace, not a scheduled background service. Keep email suspended.
+
+### 4. Deal health and buying group
+Add stage-specific ageing since meaningful commercial progress (not mere record edits), explicit blockers and missing essentials (next action, buying need, decision role, budget, timing, quote date). Configurable thresholds, clear unknown state. Use actual dates and customer-confirmed facts. Show evidence and suggested remedy, not an invented numerical win probability. A buying-group view shows known contacts and roles (economic buyer, operational sponsor, technical evaluator, procurement) and gaps; roles are manually confirmed or suggested with evidence. No inference of real authority from job title alone. Add a compact deal checklist in company/opportunity details; no mandatory new forms. Show amount at risk only for priced flagged open deals without double counting.
+
+### 5. Renewal horizon
+Use dated equipment contract end, service and training reviews to show next 30/60/90 days and monthly buckets; count equipment events and unique customer accounts separately. No expiry assumptions. Link each event to equipment, site, company and existing actions; no duplicate automatic reminder. Review unknown date coverage and distinguish overdue dates from confirmed non-renewals. Forecast future renewal value only with explicit priced opportunity basis and attribution.
+
+### 6. Personal commercial review
+Use the preceding performance requirements. Compare periods, distinguish personal origination/ownership/closing/support, trace every number to source records. Show booked value, GP, new logos, meaningful conversations, qualified pipeline, conversion and forecast variance only when supported. A weekly review shows changes, wins, losses, next-week commitments and evidence gaps. Career evidence export offers anonymised, editable STAR examples and CV bullets with exact denominators, periods and personal contribution. No invented targets, team management claims, activity quotas or AI time savings. No actual client details in external outputs by default.
+
+### Delivery plan and gates
+A. Capture the evidence model first: stable attribution identity, stage/event dates, booked amounts, quoted dates, categories and confirmed buying roles; backward-compatible migrations and unknown fields. Add pure tested metrics and snapshot/event reconciliation. Keep source and original records intact.
+B. Ship Performance MVP with a period selector, factual KPI cards, monthly trends, stage chart and conversion with evidence drill-down, plus historical coverage. Test empty/unknown/missing values, boundary dates, shared wins and financial units; no dummy figures in actual dashboard.
+C. Extend Accounts with the matrix and renewal horizon; My Work with priority reasons and stage-ageing signals. Use same task and company context, with deduplication.
+D. Add pipeline bridge and review once dated history exists; forecast snapshot vs actual on consistent basis; optional measured productivity and private career export.
+E. Validate synthetic 1,000-company dataset, accessibility, mobile, interruption/conflicts and no unwanted writes. Release preview and verify hosted behavior before production. No new paid AI, deployment plan or Gmail activation. The daily Vercel limit is a current blocker; bundle development to reduce deployments.
