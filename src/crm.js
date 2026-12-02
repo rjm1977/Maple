@@ -114,9 +114,9 @@ function contacts(items){
 function sites(items){if(!items.length)return '<div class="empty"><b>No sites yet</b><p>Record customer locations and depots here.</p></div>';return '<table><thead><tr><th>Site</th><th>Company</th><th>Address</th></tr></thead><tbody>'+items.map(s=>'<tr><td>'+esc(s.name)+'</td><td>'+esc(s.companyName||"—")+'</td><td>'+esc(s.address||"—")+'</td></tr>').join("")+'</tbody></table>';}
 
 // AI proposes new linked records only; the salesperson reviews each item.
-function reviewable(a){return a&&a.companyId&&company(a.companyId)&&!a.aiReviewedAt&&String(a.notes||a.description||a.body||"").trim().length>=15&&!["prospect-created","system","ai-review"].includes(a.type);}
+function reviewable(a){return a&&a.companyId&&company(a.companyId)&&!a.aiReviewedAt&&String(a.notes||a.description||a.body||"").trim().length>=15&&!["prospect-created","system","ai-review","market-signal","sale-decision"].includes(a.type);}
 function intelligencePanel(){
- const alerts=commercialAlerts(state,today()),pending=state.activities.filter(reviewable).sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||""))),size=5,pages=Math.max(1,Math.ceil(alerts.length/size));
+ const highlighted=new Set(priorities(state,today()).filter(r=>!r.taskId).slice(0,5).map(r=>r.id));const alerts=commercialAlerts(state,today()).filter(a=>!highlighted.has(a.id)),pending=state.activities.filter(reviewable).sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||""))),size=5,pages=Math.max(1,Math.ceil(alerts.length/size));
  alertPage=Math.min(alertPage,pages-1);
  const rows=alerts.slice(alertPage*size,(alertPage+1)*size).map(a=>'<div class="signal-row"><div><b>'+esc(a.title)+'</b><small>'+esc(a.companyName)+' · '+esc(a.reason)+'</small><small>'+ (a.existingActions?esc(a.existingActions+" existing open action(s) · review before adding another"):"No existing open action")+'</small></div><button class="btn" data-signal-company="'+esc(a.companyId)+'">Review account</button></div>').join("");
  const reviews=pending.slice(0,3).map(a=>'<div class="signal-row"><div><b>'+esc(name(company(a.companyId)))+'</b><small>'+esc(noteSource(a).slice(0,110))+'</small></div><button class="btn" data-ai-capture="'+esc(a.id)+'">Prepare updates</button></div>').join("");
