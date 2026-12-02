@@ -195,3 +195,5 @@
 .radar-evidence{padding:12px;border:1px solid #c9e4df;background:#eef7f5;border-radius:10px;margin:8px 0;color:#174f49}.radar-evidence p{margin:5px 0;font-size:13px}.radar-capture{margin-top:8px}.radar-capture summary{color:#126c60}
 
 .radar-row{border-left:4px solid #168f88;padding:13px 12px;margin:6px 0;background:linear-gradient(110deg,#edf7f5,#fff 78%);border-radius:10px}.sell-row-main .radar-label{font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:#126c60;font-weight:800}.sell-row-main .radar-reason{color:#245a54}.radar-row .primary{background:#087d72;border-color:#087d72}
+
+.market-entry{background:#e8f5f2!important;color:#086e62!important;border-color:#a9d7cc!important;font-weight:800}.market-list .sell-deal a{white-space:nowrap;display:inline-flex;align-items:center;min-height:42px}.market-list .radar-row{margin:10px 0}.market-list .sell-row-main{overflow-wrap:anywhere}@media(max-width:700px){.market-list .sell-deal{flex-wrap:wrap}.market-list .sell-deal a,.market-list .sell-deal button{flex:1;justify-content:center}}
