@@ -43,6 +43,9 @@ export function openStore(file=":memory:"){
  db.exec("CREATE INDEX IF NOT EXISTS tasks_due ON tasks(json_extract(payload,'$.dueDate')); CREATE INDEX IF NOT EXISTS deals_stage ON opportunities(json_extract(payload,'$.stage')); CREATE INDEX IF NOT EXISTS activities_date ON activities(json_extract(payload,'$.createdAt'));");
  // Atomic CRM-style unified activity view: adapted to FSI's activity table and existing metadata.
  db.exec("CREATE VIEW IF NOT EXISTS activity_log AS SELECT 'company.'||id||'.created' AS id,'company.created' AS type,json_extract(payload,'$.createdAt') AS date,id AS company_id,payload FROM companies UNION ALL SELECT 'activity.'||id,COALESCE(json_extract(payload,'$.type'),'activity'),json_extract(payload,'$.createdAt'),company_id,payload FROM activities");
+ db.exec("CREATE VIRTUAL TABLE IF NOT EXISTS commercial_memory USING fts5(record_id UNINDEXED, collection UNINDEXED, company_id UNINDEXED, title, body, tokenize='unicode61 remove_diacritics 2')");
+ function rebuildMemory(){db.exec("DELETE FROM commercial_memory");const add=db.prepare("INSERT INTO commercial_memory(record_id,collection,company_id,title,body) VALUES(?,?,?,?,?)");for(const k of collections){for(const row of db.prepare("SELECT payload FROM "+k).all()){const r=JSON.parse(row.payload),title=String(r.title||r.name||r.companyName||r.model||r.description||k).slice(0,220),body=Object.entries(r).filter(([key,v])=>!/(^id$|Id$|email|phone|url|latitude|longitude)/i.test(key)&&typeof v==="string").map(([,v])=>v).join(" ").slice(0,16000);add.run(r.id,k,k==="companies"?r.id:r.companyId||"",title,body);}}}
+ function search(query){const terms=String(query||"").toLowerCase().match(/[\p{L}\p{N}]+/gu)||[];const stop=new Set(["who","which","find","with","their","the","for","and","a","of","in","to","customers","customer","companies","company","have","has","are","is"]);const expanded=terms.filter(w=>!stop.has(w)).slice(0,12).map(w=>({unhappy:'("unhappy" OR "dissatisfaction" OR "slow" OR "breakdown" OR "complaint")',supplier:'("supplier" OR "incumbent")',renewal:'("renewal" OR "contract" OR "expiry")',diesel:'"diesel"',replacement:'("replacement" OR "replacing" OR "replace")'}[w]||'"'+w+'"*'));if(!expanded.length)return [];return db.prepare("SELECT record_id AS id,collection,company_id AS companyId,title,snippet(commercial_memory,4,'[',']',' … ',24) AS extract FROM commercial_memory WHERE commercial_memory MATCH ? ORDER BY bm25(commercial_memory) LIMIT 40").all(expanded.join(" AND "));}
  const metadata=()=>db.prepare("SELECT version,extras,ordering FROM workspace WHERE id=1").get();
  function readInternal(){
   const m=metadata();if(!m)return {state:null,version:null,exists:false};
@@ -72,10 +75,11 @@ export function openStore(file=":memory:"){
    const version=randomUUID();
    db.prepare("INSERT INTO workspace(id,version,extras,ordering) VALUES (1,?,?,?) ON CONFLICT(id) DO UPDATE SET version=excluded.version,extras=excluded.extras,ordering=excluded.ordering").run(version,json(extras),json(ordering));
    db.prepare("INSERT INTO audit(version,previous_version,recorded_at,changes) VALUES (?,?,?,?)").run(version,current?.version??null,new Date().toISOString(),json(changes));
-   const saved=readInternal();db.exec("COMMIT");return {...saved,changes};
+   rebuildMemory();const saved=readInternal();db.exec("COMMIT");return {...saved,changes};
   }catch(e){db.exec("ROLLBACK");throw e;}
  }
  function account(id){const r=db.prepare("SELECT payload FROM companies WHERE id=?").get(id);if(!r)return null;return {company:JSON.parse(r.payload),...Object.fromEntries(collections.slice(1).map(k=>[k,db.prepare("SELECT payload FROM "+k+" WHERE company_id=?").all(id).map(x=>JSON.parse(x.payload))]))};}
  function audit(){return db.prepare("SELECT seq,version,previous_version,recorded_at,changes FROM audit ORDER BY seq").all().map(r=>({...r,changes:JSON.parse(r.changes)}));}
- return {read,write,account,audit,close:()=>db.close()};
+ if(metadata()&&!db.prepare("SELECT 1 FROM commercial_memory LIMIT 1").get())rebuildMemory();
+ return {read,write,account,audit,search,close:()=>db.close()};
 }
