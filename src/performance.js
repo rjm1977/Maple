@@ -48,7 +48,8 @@ export function performance(state,period,today,filter="personal"){
  const calls=activity.filter(a=>String(a.type).toLowerCase()==="call"&&["connected","no-answer","voicemail","callback","not-interested"].includes(a.outcome));
  const conversations=activity.filter(a=>a.outcome==="connected"&&a.decisionMakerConfirmed===true);
  const visits=activity.filter(a=>["visit","site-visit","meeting","site-survey","survey"].includes(String(a.type).toLowerCase()));
- const newWins=unique(wins.filter(o=>o.accountWinType==="new"),o=>o.companyId);
+ const firstNew=unique(opp.filter(o=>won(o)&&o.accountWinType==="new"&&dateOf(o.closedAt)).sort((a,b)=>dateOf(b.closedAt).localeCompare(dateOf(a.closedAt))),o=>o.companyId);const newWins=firstNew.filter(o=>wins.some(w=>w.id===o.id));
+ const gpRows=opp.filter(o=>won(o)&&roleMatches(o,filter,"closeRole")&&range(dateOf(o.realisedGpDate),period));
  const renewal=unique(wins.filter(o=>o.accountWinType==="renewal"));
  const stageRows=["Prospecting","Qualified","Site Survey","Demonstration","Quoted","Negotiation","Other"].map(s=>({label:s,records:open.filter(o=>s==="Other"?!["prospecting","qualified","site survey","demonstration","quoted","negotiation"].includes(stage(o)):stage(o)===s.toLowerCase())}));
  const quoteCohort=quoted,quoteWon=quoteCohort.filter(won),quoteLost=quoteCohort.filter(lost);
@@ -58,7 +59,7 @@ export function performance(state,period,today,filter="personal"){
   months.push({month,booked:rev,won:rows.length,ids:rows.map(o=>o.id)});cursor.setUTCMonth(cursor.getUTCMonth()+1);
  }
  return {period,filter,openCount:open.length,pipeline:metric(open,value),weighted:metric(open,o=>value(o)!==null&&prob(o)!==null?value(o)*prob(o)/100:null),
- wins:wins.map(o=>o.id),losses:losses.map(o=>o.id),booked:metric(wins,booked),winRate:closed.length?wins.length/closed.length:null,
+ wins:wins.map(o=>o.id),losses:losses.map(o=>o.id),booked:metric(wins,booked),realisedGp:metric(gpRows,o=>n(o.realisedGp)),winRate:closed.length?wins.length/closed.length:null,
  qualified:qualified.map(o=>o.id),quoted:quoted.map(o=>o.id),originated:originated.map(c=>c.id),calls:calls.map(a=>a.id),conversations:conversations.map(a=>a.id),visits:visits.map(a=>a.id),
  newAccounts:newWins.map(o=>o.id),renewals:renewal.map(o=>o.id),
  quoteCohort:{count:quoteCohort.length,won:quoteWon.length,lost:quoteLost.length,unresolved:quoteCohort.length-quoteWon.length-quoteLost.length,ids:quoteCohort.map(o=>o.id)},
