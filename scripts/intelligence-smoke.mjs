@@ -1,0 +1,17 @@
+import assert from "node:assert/strict";
+import { commercialAlerts, safeProposals, validDate, proposalExists, duplicateProposal } from "../src/intelligence.js";
+const today="2026-12-02";
+const state={companies:[{id:"c",name:"QA Ltd",recordType:"customer"},{id:"p",name:"Prospect",recordType:"prospect"}],tasks:[],opportunities:[{id:"o",companyId:"c",title:"Hire",stage:"Quoted",quotedAt:"2026-11-01"},{id:"n",companyId:"c",title:"New truck",stage:"Quoted"},{id:"w",companyId:"c",title:"Won deal",stage:"Won",quotedAt:"2025-01-01"}],equipment:[{id:"e",companyId:"c",model:"CAT",contractEndDate:"2027-01-01",serviceDueDate:"2026-11-30",trainingReviewDate:"2027-10-01"}],activities:[{id:"a",companyId:"c",type:"call",createdAt:"2026-07-01T10:00:00Z",notes:"Customer has two CAT trucks. Interested in lithium replacements. Call 2026-12-10."}]};
+const alerts=commercialAlerts(state,today);
+assert.ok(alerts.some(a=>a.id==="quote:o"&&a.reason.includes("31 days")));
+assert.ok(alerts.some(a=>a.id==="quote-date:n"&&a.reason.includes("age unknown")));
+assert.ok(alerts.some(a=>a.id==="contractEndDate:e"));assert.equal(alerts[0].id,"serviceDueDate:e");
+assert.ok(alerts.some(a=>a.id==="dormant:c"));assert.ok(!alerts.some(a=>a.id.includes(":w")||a.id==="trainingReviewDate:e"));
+assert.equal(validDate("2026-02-30"),false);assert.equal(validDate("2028-02-29"),true);
+const raw=[{kind:"equipment",title:"Two CAT trucks",evidence:"Customer has two CAT trucks.",dueDate:""},{kind:"opportunity",title:"Lithium replacements",evidence:"Interested in lithium replacements.",dueDate:""},{kind:"task",title:"Call customer",evidence:"Call 2026-12-10.",dueDate:"2026-12-10"},{kind:"task",title:"Duplicate",evidence:"Call 2026-12-10.",dueDate:"2026-12-10"},{kind:"other",title:"Unsupported",evidence:"Customer has two CAT trucks.",dueDate:""}];
+assert.equal(safeProposals(raw,state.activities[0]).length,3);
+assert.deepEqual(safeProposals([{kind:"task",title:"Fake",evidence:"No such quote",dueDate:"2026-12-10"}],state.activities[0]),[]);
+assert.equal(safeProposals([{...raw[2],dueDate:"2027-01-01"}],state.activities[0])[0].dueDate,"");
+state.tasks.push({id:"existing",companyId:"c",title:"Call customer",sourceActivityId:"a",status:"open"});
+assert.equal(proposalExists(state,"a","task"),true);assert.equal(duplicateProposal(state,"c","task"," CALL  customer "),true);
+console.log("PASS dated commercial signals, evidence validation, unsupported date handling and duplicate prevention");
