@@ -1,0 +1,57 @@
+// Revenue intelligence: deterministic, transparent and free. No network calls.
+import {commercialAlerts,closedDeal,closedTask,validDate} from "./intelligence.js";
+export const signalTypes=["Expansion / new site","Recruitment","Planning application","Tender / procurement","Contract award","Competitor / supplier change","Referral","Customer stated requirement","Other"];
+export const decisionReasons=["Price","Specification / fit","Availability / lead time","Existing supplier relationship","Service / support","Finance / terms","Project cancelled / postponed","Competitor selected","Customer relationship","Other","Not confirmed"];
+const text=v=>String(v??"").trim();
+const date=v=>typeof v==="string"&&validDate(v.slice(0,10))?v.slice(0,10):"";
+const days=(a,b)=>date(a)&&date(b)?Math.round((Date.parse(b)-Date.parse(a))/86400000):null;
+const name=c=>c?.name||c?.companyName||"Company";
+const amount=o=>o&&o.estimateKnown!==false&&o.value!==null&&o.value!==undefined&&String(o.value).trim()!==""&&Number.isFinite(Number(o.value))&&Number(o.value)>=0&&(Number(o.value)>0||o.estimateKnown===true)?Number(o.value):null;
+export function publicUrl(v){try{const u=new URL(v);return ["https:","http:"].includes(u.protocol)&&!u.username&&!u.password?u.href:"";}catch{return "";}}
+export function searchLinks(term,area){
+ const query=(suffix)=>"https://www.google.com/search?q="+encodeURIComponent([text(term),text(area),suffix].filter(Boolean).join(" "));
+ return [{label:"Businesses & industrial estates",url:"https://www.google.com/maps/search/"+encodeURIComponent([term,area].filter(Boolean).join(" "))},{label:"Expansion and new premises",url:query('("expansion" OR "new warehouse" OR relocation)')},{label:"Recruitment signals",url:query('("forklift driver" OR "warehouse operative" OR "warehouse manager") jobs')},{label:"Planning and development news",url:query('("planning application" OR "industrial development")')},{label:"Company register",url:"https://find-and-update.company-information.service.gov.uk/"},{label:"Welsh procurement notices",url:"https://www.sell2wales.gov.wales/Search/Search_MainPage.aspx"},{label:"UK public procurement",url:"https://www.gov.uk/find-tender"},{label:"Local planning register",url:"https://www.gov.uk/search-register-planning-decisions"}];
+}
+export function companyResearchLinks(c){
+ const search=q=>"https://www.google.com/search?q="+encodeURIComponent([name(c),c.town||c.location||c.postcode||"",q].filter(Boolean).join(" "));
+ return [{label:"Company website / operations",url:search("warehouse logistics manufacturing")},{label:"Expansion and recruitment",url:search('("expansion" OR recruitment OR relocation)')},{label:"Business decision roles",url:search('("operations manager" OR "warehouse manager" OR procurement)')},{label:"Public contract notices",url:search("tender contract procurement")}];
+}
+export function evidenceSignals(state,cid){return state.activities.filter(a=>a.companyId===cid&&a.type==="market-signal"&&a.signalType&&publicUrl(a.sourceUrl)&&date(a.observedDate)).sort((a,b)=>b.observedDate.localeCompare(a.observedDate));}
+export function priorities(state,today){
+ if(!validDate(today))return [];
+ const companies=new Map(state.companies.map(c=>[c.id,c])),tasks=new Map(),acts=new Map(),opps=new Map(),rows=[];
+ const add=(map,key,v)=>{if(!map.has(key))map.set(key,[]);map.get(key).push(v);};
+ for(const t of state.tasks)if(!closedTask(t))add(tasks,t.companyId,t);
+ for(const a of state.activities)add(acts,a.companyId,a);
+ for(const o of state.opportunities)if(!closedDeal(o))add(opps,o.companyId,o);
+ const push=(row)=>rows.push(row);
+ // One recommendation per underlying action or deal; don't count it as another task.
+ for(const [cid,ts] of tasks)for(const t of ts){const due=date(t.dueDate);if(due&&due<=today)push({id:"task:"+t.id,rank:0,companyId:cid,taskId:t.id,title:t.title||"Follow-up",reason:(due<today?"Overdue since ":"Due today · ")+due,when:due,value:null});}
+ for(const o of state.opportunities){if(closedDeal(o))continue;const stage=text(o.stage||o.status).toLowerCase(),age=days(o.quotedAt,today),linked=(tasks.get(o.companyId)||[]).filter(t=>t.opportunityId===o.id),scheduled=linked.some(t=>date(t.dueDate));if(scheduled)continue;
+ if(["quoted","negotiation"].includes(stage)&&age!==null&&age>=14)push({id:"quote:"+o.id,rank:1,companyId:o.companyId,opportunityId:o.id,title:"Review quotation",reason:age+" days since recorded issue date; no dated linked action.",when:date(o.quotedAt),value:amount(o)});
+ else if(!linked.length&&!text(o.nextAction))push({id:"deal:"+o.id,rank:3,companyId:o.companyId,opportunityId:o.id,title:"Agree the next step",reason:(o.title||"Open opportunity")+" · no linked open action or recorded next step.",when:"",value:amount(o)});
+ }
+ for(const a of commercialAlerts(state,today)){if(!/^(contractEndDate|serviceDueDate|trainingReviewDate|dormant):/.test(a.id))continue;if((tasks.get(a.companyId)||[]).length)continue;push({id:a.id,rank:a.priority<=1?1:4,companyId:a.companyId,title:a.title,reason:a.reason,when:a.date,value:null});}
+ for(const c of state.companies){if((tasks.get(c.id)||[]).length)continue;const recent=(acts.get(c.id)||[]).filter(a=>a.type==="market-signal"&&publicUrl(a.sourceUrl)&&days(a.observedDate,today)!==null&&days(a.observedDate,today)>=0&&days(a.observedDate,today)<=30).sort((a,b)=>b.observedDate.localeCompare(a.observedDate))[0];if(recent)push({id:"signal:"+recent.id,rank:2,companyId:c.id,title:"Investigate "+recent.signalType,reason:text(recent.description).slice(0,180)+" · evidence recorded "+recent.observedDate,when:recent.observedDate,value:null});else if(!text(c.recordType||c.type).toLowerCase().includes("customer")&&!(opps.get(c.id)||[]).length)push({id:"prospect:"+c.id,rank:5,companyId:c.id,title:"Qualify prospect",reason:"No open company task or opportunity; confirm need before quoting.",when:date(c.createdAt),value:null});}
+ const seen=new Set();return rows.sort((a,b)=>a.rank-b.rank||(a.when||"9999").localeCompare(b.when||"9999")||(b.value??-1)-(a.value??-1)||a.id.localeCompare(b.id)).filter(r=>{const key=r.taskId?"task:"+r.taskId:r.opportunityId?"opp:"+r.opportunityId:r.companyId?"account:"+r.companyId:r.id;if(seen.has(key))return false;seen.add(key);return true;}).map(r=>({...r,companyName:name(companies.get(r.companyId))}));
+}
+export function brief(state,cid,today){
+ const c=state.companies.find(x=>x.id===cid);if(!c)return null;
+ const contacts=state.contacts.filter(x=>x.companyId===cid),primary=contacts.find(x=>x.isPrimary)||contacts[0],tasks=state.tasks.filter(x=>x.companyId===cid&&!closedTask(x)),deals=state.opportunities.filter(x=>x.companyId===cid&&!closedDeal(x)),history=state.activities.filter(x=>x.companyId===cid&&!["market-signal","prospect-created","system"].includes(x.type)).sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||""))).slice(0,3);
+ const prompts=[];if(!primary)prompts.push("Who looks after fleet, warehouse equipment or purchasing?");if(!contacts.some(x=>x.buyingRole==="economic-buyer"))prompts.push("Who approves the budget and commercial decision?");if(!deals.length)prompts.push("What equipment do you currently use, and are replacement or service reviews planned?");if(deals.some(o=>!o.expectedCloseDate))prompts.push("When does the customer need a decision or delivery?");if(deals.some(o=>!text(o.competitor)))prompts.push("Is there an existing supplier or another option being evaluated?");if(deals.some(o=>o.blocker))prompts.push("Clarify the recorded blocker and agree a specific next action.");prompts.push("Agree the next step and a realistic date.");
+ return {company:c,primary,tasks,deals,history,signals:evidenceSignals(state,cid).slice(0,3),prompts};
+}
+export function calculator({rate,quantity,periods,discount=0,cost}){
+ const n=v=>typeof v==="number"||typeof v==="string"&&v.trim()!==""?Number(v):NaN;
+ const r=n(rate),q=n(quantity),p=n(periods),d=n(discount),k=cost===""||cost===null||cost===undefined?null:n(cost);
+ if(![r,q,p,d].every(Number.isFinite)||r<0||q<1||!Number.isInteger(q)||p<1||!Number.isInteger(p)||d<0||d>100||k!==null&&(!Number.isFinite(k)||k<0))return null;
+ const cents=v=>Math.round((v+Number.EPSILON)*100)/100,base=cents(r*q*p),total=cents(base*(1-d/100)),gp=k===null?null:cents(total-k);if(!Number.isFinite(base)||!Number.isFinite(total)||gp!==null&&!Number.isFinite(gp))return null;
+ return {base,total,discountAmount:cents(base-total),grossProfit:gp,margin:gp===null||total===0?null:gp/total*100};
+}
+export function sourceReview(state,start,end,role="personal"){
+ const groups=new Map(),seen=new Set();
+ for(const c of state.companies){if(seen.has(c.id)||!date(c.createdAt)||date(c.createdAt)<start||date(c.createdAt)>end||c.originConfirmed!==true||role!=="all"&&c.originRole!==role)continue;seen.add(c.id);const key=text(c.source)||"Unknown",g=groups.get(key)||{source:key,companies:0,wonAccounts:0,booked:0,knownBooked:0,missingBooked:0};g.companies++;
+ const wins=state.opportunities.filter(o=>o.companyId===c.id&&["won","won / closed"].includes(text(o.stage||o.status).toLowerCase())&&date(o.closedAt)&&date(o.closedAt)<=end&&date(o.closedAt)>=date(c.createdAt)&&o.accountWinType==="new"&&(role==="all"||o.closeRole===role));if(wins.length)g.wonAccounts++;for(const o of wins){if(o.bookedValue!==null&&o.bookedValue!==undefined&&text(o.bookedValue)!==""&&Number.isFinite(Number(o.bookedValue))&&Number(o.bookedValue)>=0){g.booked+=Number(o.bookedValue);g.knownBooked++;}else g.missingBooked++;}groups.set(key,g);}
+ return Array.from(groups.values()).sort((a,b)=>b.companies-a.companies||a.source.localeCompare(b.source));
+}
+export function nearbyAccounts(state,cid,limit=8){const c=state.companies.find(x=>x.id===cid);const coord=x=>x&&x.lat!==null&&x.lat!==undefined&&x.lng!==null&&x.lng!==undefined&&text(x.lat)!==""&&text(x.lng)!==""&&Number.isFinite(Number(x.lat))&&Math.abs(Number(x.lat))<=90&&Number.isFinite(Number(x.lng))&&Math.abs(Number(x.lng))<=180;if(!coord(c))return [];const rad=x=>x*Math.PI/180;return state.companies.filter(x=>x.id!==cid&&coord(x)).map(x=>{const a=rad(Number(c.lat)),b=rad(Number(x.lat)),dl=rad(Number(x.lng)-Number(c.lng)),h=Math.sin((b-a)/2)**2+Math.cos(a)*Math.cos(b)*Math.sin(dl/2)**2;return {company:x,miles:3958.8*2*Math.asin(Math.sqrt(Math.min(1,Math.max(0,h))))};}).sort((a,b)=>a.miles-b.miles).slice(0,limit);}
