@@ -163,3 +163,5 @@
 @media(max-width:700px){.perf-hero h1{font-size:25px}.perf-kpi{padding:12px}.perf-controls{align-items:stretch}.perf-controls label{flex:1;min-width:130px}.perf-controls>span{margin-left:0;width:100%}.perf-kpi strong{font-size:19px}.perf-link{min-height:40px}.matrix-cell{height:44px;width:44px}.perf-controls select{font-size:16px}}
 
 .perf-controls label{min-width:0}.perf-controls select{width:100%;max-width:100%;min-width:0}@media(max-width:700px){.perf-controls label{flex:1 1 100%}}
+
+.research-links{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.research-link{display:inline-flex;align-items:center;text-decoration:none;min-height:38px}.detailsection .research-links{margin-bottom:8px}@media(max-width:700px){.research-link{min-height:44px;flex:1 1 100%}.signal-row .priority-actions{flex-wrap:wrap}}
