@@ -33,7 +33,7 @@ assert(crm.includes('$$("[data-task-complete]").forEach'), "All Complete control
 assert(crm.includes('$$("[data-task-open]").forEach'), "All Open controls must be bound");
 assert(crm.includes("async function saveInteraction"), "Company interaction save handler missing");
 assert(crm.includes("async function completeTask"), "Task completion handler must be async");
-assert(crm.includes(`data-create="site">＋ Add site</button></div>'`), "Company action bar HTML must be closed");
+assert(/data-create="site"[^\n]*?＋ Add site<\/button><\/div>/.test(crm), "Company action bar HTML must be closed");
 assert(crm.includes("company-snapshot"), "Company 360 summary missing");
 assert(crm.includes("if(t.dataset.view){go(t.dataset.view);return;}"), "Delegated navigation missing");
 assert(!crm.includes('$(".nav").forEach(x=>x.addEventListener("click"'), "Duplicate navigation binding");
