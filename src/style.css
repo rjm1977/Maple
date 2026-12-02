@@ -165,3 +165,5 @@
 .perf-controls label{min-width:0}.perf-controls select{width:100%;max-width:100%;min-width:0}@media(max-width:700px){.perf-controls label{flex:1 1 100%}}
 
 .research-links{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.research-link{display:inline-flex;align-items:center;text-decoration:none;min-height:38px}.detailsection .research-links{margin-bottom:8px}@media(max-width:700px){.research-link{min-height:44px;flex:1 1 100%}.signal-row .priority-actions{flex-wrap:wrap}}
+
+.revenue-calculator{border:1px solid #cbdce6;padding:12px;border-radius:10px;margin-top:10px}.revenue-calculator summary{font-weight:700;cursor:pointer;color:#183b58}.revenue-calculator .field{margin-top:9px}
