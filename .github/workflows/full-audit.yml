@@ -1,0 +1,55 @@
+name: Full isolated FSI audit
+on:
+  push:
+    branches: [audit/fsi-e960e36-full-regression]
+permissions:
+  contents: read
+jobs:
+  logic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Run every local logic suite independently
+        run: |
+          fail=0
+          for f in scripts/check-source.mjs scripts/*-smoke.mjs; do
+            echo "AUDIT START $f"
+            if node "$f"; then echo "AUDIT PASS $f"; else echo "AUDIT FAIL $f"; fail=1; fi
+          done
+          exit "$fail"
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Install test dependencies
+        run: |
+          npm install --no-save --no-package-lock --ignore-scripts playwright@1.51.1
+          npm --prefix foundation install --ignore-scripts --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Run all isolated browser suites and real local server
+        run: |
+          fail=0
+          for f in scripts/browser-smoke.cjs scripts/commercial-integrity-smoke.cjs scripts/intelligence-ui-smoke.cjs scripts/time-poor-workflow-smoke.cjs scripts/audit-real-foundation.cjs; do
+            echo "AUDIT START $f"
+            if timeout 100s node "$f"; then echo "AUDIT PASS $f"; else echo "AUDIT FAIL $f"; fail=1; fi
+          done
+          exit "$fail"
+  live-market:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Read-only live market feed
+        run: |
+          node --input-type=module -e 'import {marketScan} from "./src/market.js";const r=await marketScan();console.log(JSON.stringify({source:r.source,scanned:r.scanned,pages:r.pages,complete:r.complete,error:r.error,matches:r.signals.length}));if(!r.pages||r.error)process.exitCode=1;'
