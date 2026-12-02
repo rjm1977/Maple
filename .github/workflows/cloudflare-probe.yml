@@ -1,0 +1,30 @@
+name: Cloudflare compatibility probe
+on:
+  push:
+    branches: [feature/fsi-cloudflare-pilot]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: cloudflare
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: npm install --ignore-scripts --no-audit --no-fund
+      - run: npx wrangler deploy --dry-run --outdir /tmp/fsi-cloud-build
+      - name: Run local Durable Object and verify actual SQL
+        run: |
+          npx wrangler dev --local --ip 127.0.0.1 --port 18766 >/tmp/fsi-cloud.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; cat /tmp/fsi-cloud.log' EXIT
+          for i in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:18766/health >/tmp/fsi-health.json; then break; fi
+            sleep 1
+          done
+          node -e 'const r=JSON.parse(require("fs").readFileSync("/tmp/fsi-health.json","utf8")); console.log(r); if(!r.ok||!r.sqlite||!r.fts5||!r.transactionRollback)process.exit(1)'
