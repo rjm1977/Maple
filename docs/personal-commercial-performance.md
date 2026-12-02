@@ -40,3 +40,28 @@ Default monthly scorecard with current month, previous month, quarter, YTD and r
 6. Demonstrate a month-end summary with synthetic records and verify calculations independently, including missing data, cancellations, reversals, shared wins and date boundaries.
 7. All new measures can be traced to CRM record IDs and dates. No production test writes, synthetic record imports or paid AI. Gmail remains suspended.
 8. Preserve previous tested release and test preview before production. This document defines a requirement; feature implementation and deployment are separate work.
+
+
+## Visual performance dashboard (required)
+Create one Personal Performance view accessible from My Work. Retain existing Accounts portfolio view and operational work queue; do not replicate them. Default to current month, with previous month, quarter, YTD, rolling 12 months and custom period filters. Include accessible chart labels, keyboard-friendly details, exact-value table equivalents, and responsive mobile layout. Clicking a chart segment opens the underlying filtered evidence records; reports are derived from the same CRM data, never manually maintained.
+
+### Management overview
+- Top KPI row: personally attributed booked value, realised GP, new accounts won, open pipeline, weighted pipeline, win rate, and coverage/unknown attribution. Each shows period, change vs comparable previous period only when data exists, and optional configured target. No invented target or percentage on zero denominator.
+- Monthly performance trend: booked value and verified invoiced revenue shown distinctly, with GP in a separate chart or toggle. Use months on x-axis; show gaps or "not recorded" for incomplete historical data; no fake zeroes.
+- Pipeline by stage: horizontal bars showing unique open deal count and estimated total, with a count/value toggle; weighted forecast shown separately from achieved figures. No mixing per-week rates with totals.
+- Acquisition and conversion: separate event-cohort counts for sourced, qualified, issued quote, won/lost; label open/unresolved and cohort definition. Do not present independent period totals as a true conversion funnel. Offer stage conversion only for a genuinely linked cohort with sufficient history.
+- Sales mix: horizontal bars by new accounts, existing account expansion, repeat business, hire, sale, training, service and other configured commercial categories. Mutually exclusive grouping within each view; unknown category visible. Separate contribution attribution filter (personally originated, lead owner, closed, shared/support, unknown); never sum overlapping role groups as total.
+- Account development: dormant, active and renewal-due accounts, upcoming contract expiries by month; distinguish missing recorded history from genuinely inactive customers and show coverage.
+- Sales execution: monthly trend of distinct recorded calls, decision-maker conversations, surveys, demos, issued quotes, completed actions and overdue actions. Completion and activity counts are different measures. Separate leading indicators from results. No arbitrary personal productivity scores.
+- Forecast: monthly snapshot vs actual booked value for matching basis and close period; show forecast variance only after real snapshots and actuals exist.
+- Career evidence: personal wins, largest verified deals, new accounts, negotiations, partner referrals, sales process improvements, and anonymised achievement drafts with source record links. No automatically inflated CV claims.
+
+### Actionable design
+Default to the most useful six visuals (monthly results, pipeline, conversion, acquisition, account development, execution), grouped by Results / Future business / Activity. Keep detailed forecast, mix and evidence available below or in expandable sections. Each chart has a plain-language explanation and a useful next action tied to existing queue or records. Prioritisation should be rule-based, free, and derived from recorded evidence. Avoid ornamental pie charts, artificial scoring and multiple charts showing identical information. Display data coverage and missing-value warnings. Use accessible, consistent category colours; do not rely on colour alone. Allow metric drill-down to source opportunities/activities without duplicating them. All illustrative mockups must be labelled and kept out of live reports.
+
+### Additional acceptance tests
+- Verify chart totals against independent calculations on fictional data with known attribution, quote dates, booked amounts, gross profit, date boundaries, lost/won outcomes and missing values.
+- No fabricated historical data or invented targets. Empty or incomplete datasets must display explicit empty states, not misleading upward trends.
+- Verify period filters, personal/shared attribution, drill-down record sets, mobile readability and correct financial units.
+- Confirm recording one valid activity or deal once updates all applicable visuals from the same underlying records; no manual duplicate reporting.
+- Keep latest production unchanged until a tested deployment is ready; current Vercel daily deployment restriction still applies.
