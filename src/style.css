@@ -132,7 +132,7 @@
 @media(max-width:760px){.priority{align-items:flex-start;flex-wrap:wrap}.prioritytext{flex:1 1 calc(100% - 60px)}.priority-state{margin-left:48px}.priority-actions{margin-left:auto}.account-quick-actions .btn{flex:1 1 auto}}
 
 
-/* v0.14.2: Company 360 and prioritised sales work */
+/* v0.14.3: Company 360 and prioritised sales work */
 .company-snapshot{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0 10px}
 .company-snapshot>div{background:#f6f8fb;border:1px solid #e7edf3;border-radius:11px;padding:12px 14px;min-width:0}
 .company-snapshot span{display:block;color:#77899b;font-size:10px;font-weight:700;margin-bottom:5px}
