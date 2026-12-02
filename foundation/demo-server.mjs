@@ -6,6 +6,8 @@ import {resolve,dirname,extname,join} from "node:path";
 import {fileURLToPath} from "node:url";
 import {openStore,FoundationError} from "./store.mjs";
 import {demoState} from "./demo-seed.mjs";
+import {marketScan} from "../src/market.js";
+import {matchStock,requirementsFromState} from "../src/supercharge.js";
 const root=resolve(dirname(fileURLToPath(import.meta.url)),"../src");
 const dir=resolve(process.env.FSI_DEMO_DIR||"./.fsi-demo-db");mkdirSync(dir,{recursive:true,mode:0o700});
 const port=Number(process.env.PORT||8080),host=process.env.HOST||"127.0.0.1";
@@ -40,14 +42,29 @@ const srv=createServer(async(req,res)=>{
    }
    return reply(res,405,{error:"Method not allowed"});
   }
-  if(path==="/api/foundation"&&req.method==="GET"){store=session(req,res);const a=store.audit();return reply(res,200,{engine:"SQLite",mode:"Fictional demo",transactions:a.length,lastChanges:a.at(-1)?.changes||null});}
+  if(path==="/api/foundation"&&req.method==="GET"){store=session(req,res);const a=store.audit();return reply(res,200,{engine:"SQLite",mode:"Fictional demo",transactions:a.length,workspaceId:a[0]?.version||null,lastChanges:a.at(-1)?.changes||null});}
+  if(path==="/api/memory"&&req.method==="GET"){store=session(req,res);const q=new URL(req.url,"http://localhost").searchParams.get("q")||"";return reply(res,200,{results:store.search(q.slice(0,200))});}
+  if(path==="/api/reverse"&&req.method==="POST"){store=session(req,res);const machine=await body(req);return reply(res,200,{results:matchStock(machine,requirementsFromState(store.read().state)).slice(0,40)});}
+  if(path==="/api/capture"&&req.method==="POST"){
+   if(req.headers["sec-fetch-site"]==="cross-site"||!String(req.headers["content-type"]).startsWith("application/json"))throw new FoundationError(403,"Invalid origin.");
+   store=session(req,res);const n=await body(req),a=store.audit();
+   if(n.workspaceId!==a[0]?.version)throw new FoundationError(409,"Original workspace not available. Do not sync elsewhere.");
+   if(!/^[-a-f0-9]{36}$/i.test(n.id||"")||typeof n.text!=="string"||!n.text.trim()||n.text.length>20000)throw new FoundationError(400,"Invalid note.");
+   const {state,version}=store.read();if(!state.companies.some(c=>c.id===n.companyId))throw new FoundationError(409,"Account no longer available.");
+   const existing=state.activities.find(x=>x.id===n.id);if(existing){if(existing.companyId!==n.companyId||existing.notes!==n.text||String(existing.commercialClue||"")!==String(n.clue||""))throw new FoundationError(409,"Different note already uses this ID.");return reply(res,200,{saved:true,duplicate:true});}
+   const allowed=["Competitor contract / renewal","Fleet replacement","Service / breakdown problem","Training requirement","Hire / temporary cover","Parts / attachments","Referral / introduction","Expansion / new requirement",""];
+   if(!allowed.includes(n.clue||""))throw new FoundationError(400,"Invalid clue.");
+   state.activities.unshift({id:n.id,companyId:n.companyId,type:"note",notes:n.text,description:n.text,commercialClue:n.clue||"",createdAt:new Date().toISOString(),source:"Intelligence capture"});
+   const saved=store.write(state,version);return reply(res,200,{saved:true,changes:saved.changes});
+  }
   if(path==="/api/assistant"&&req.method==="GET")return reply(res,200,{configured:false,demoEnabled:false,model:"offline demo"});
   if(path==="/api/email-status"&&req.method==="GET")return reply(res,200,{emailConfigured:false});
-  if(path==="/api/market"&&req.method==="GET")return reply(res,503,{signals:[],error:"External feed disabled in foundation demonstration",complete:false,scanned:0,source:"Find a Tender"});
+  if(path==="/api/market"&&req.method==="GET"){const data=await marketScan();return reply(res,data.pages?200:503,data);}
+  const vendors={"/vendor/dexie.js":"dexie/dist/dexie.min.js","/vendor/echarts.js":"echarts/dist/echarts.min.js"};if(req.method==="GET"&&Object.hasOwn(vendors,path)){return reply(res,200,readFileSync(resolve(dirname(fileURLToPath(import.meta.url)),"node_modules",vendors[path])),"text/javascript; charset=utf-8");}
   if(path.startsWith("/api/")||req.method!=="GET")return reply(res,403,{error:"Not enabled in demo"});
   const file=resolve(root,path==="/"?"index.html":path.slice(1));if(dirname(file)!==root||!types[extname(file)])return reply(res,404,{error:"Not found"});
   let data;try{data=readFileSync(file);}catch{return reply(res,404,{error:"Not found"});}
-  if(extname(file)===".html")data=Buffer.from(data.toString().replace("<body>",'<body><div style="position:relative;background:#dceee8;color:#143e38;padding:8px 12px;text-align:center;font:600 12px system-ui">FSI FOUNDATION | SQLite database · fictional records only · temporary demonstration · no live AI, email or market feeds</div>'));
+  if(extname(file)===".html")data=Buffer.from(data.toString().replace("<body>",'<body><div style="position:relative;background:#dceee8;color:#143e38;padding:8px 12px;text-align:center;font:600 12px system-ui">FSI FOUNDATION | SQLite database · fictional records only · temporary demonstration · no live AI or email · public procurement feed enabled</div>'));
   return reply(res,200,data,types[extname(file)]);
  }catch(e){if(e instanceof FoundationError)return reply(res,e.status,{error:e.message});console.error("Foundation demo error",e.name);return reply(res,500,{error:"Save or read not confirmed; reload before retrying."});}
  finally{store?.close();}
