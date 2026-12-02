@@ -35,8 +35,14 @@ assert(crm.includes("async function saveInteraction"), "Company interaction save
 assert(crm.includes("async function completeTask"), "Task completion handler must be async");
 assert(crm.includes(`data-create="site">＋ Add site</button></div>'`), "Company action bar HTML must be closed");
 assert(crm.includes("company-snapshot"), "Company 360 summary missing");
-assert(crm.includes('$$("[data-view]").filter'), "All page view controls must use the multi-element selector");
-assert(!/(^|[^$])\$\("\[data-view\]"\)\.filter/.test(crm), "A single-element selector must not be used for the page view list");
+assert(crm.includes("if(t.dataset.view){go(t.dataset.view);return;}"), "Delegated navigation missing");
+assert(!crm.includes('$(".nav").forEach(x=>x.addEventListener("click"'), "Duplicate navigation binding");
+assert(!crm.includes('$("#new-button").addEventListener("click"'), "Duplicate New button binding");
+for (const file of jsFiles) {
+  const source = readFileSync(file, "utf8");
+  assert(!/(^|[^$])\$\([^\n)]*\)\.(?:forEach|filter|map|some|find)\(/m.test(source), "Single-element selector used as an array: " + file);
+}
+assert(readFileSync("src/copilot.js", "utf8").includes('$("[data-ai]").forEach(b=>b.addEventListener'), "AI action buttons are not bound");
 assert(crm.includes('heading("Prospecting","New businesses'), "Prospecting view heading missing");
 assert(css.includes(".company-snapshot"), "Company 360 styles missing");
 assert(Object.keys(vercel.functions || {}).includes("api/state.js"), "State API function config missing");
@@ -45,5 +51,6 @@ const missingApis = ["assistant.js", "demo-company.js", "send-email.js", "state.
   .filter(name => !existsSync("src/api/" + name));
 console.log("Static source checks passed.");
 if (missingApis.length) {
-  console.log("Source recovery still incomplete for deployed API handlers:", missingApis.join(", "));
+  console.error("Source recovery still incomplete for deployed API handlers:", missingApis.join(", "));
+  if (process.argv.includes("--release")) process.exitCode = 1;
 }
