@@ -130,3 +130,25 @@
 .priority-actions .btn{padding:7px 10px;font-size:10px;white-space:nowrap}
 .priority-actions .btn.primary{border:0}
 @media(max-width:760px){.priority{align-items:flex-start;flex-wrap:wrap}.prioritytext{flex:1 1 calc(100% - 60px)}.priority-state{margin-left:48px}.priority-actions{margin-left:auto}.account-quick-actions .btn{flex:1 1 auto}}
+
+
+/* v0.14.0: Company 360 and prioritised sales work */
+.company-snapshot{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0 10px}
+.company-snapshot>div{background:#f6f8fb;border:1px solid #e7edf3;border-radius:11px;padding:12px 14px;min-width:0}
+.company-snapshot span{display:block;color:#77899b;font-size:10px;font-weight:700;margin-bottom:5px}
+.company-snapshot b{display:block;color:#203c57;font-size:20px;line-height:1.2}
+.detail-task-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.detail-task-info{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;min-width:0;flex:1}
+.detail-task-info b{color:#344d66}
+.detail-task-info small{font-size:10px;color:#8797a7}
+.detail-task-state{display:inline-flex;width:max-content;max-width:100%;padding:3px 7px;border-radius:20px;background:#edf2f7;color:#64778b;font-size:9px;font-weight:800}
+.detail-task-state.overdue,.priority-state.overdue{background:#fff0ee;color:#b94b3e}
+.detail-task-state.due-today,.priority-state.due-today{background:#fff5df;color:#9a6a19}
+.priority-state{padding:4px 7px;border-radius:20px;background:#edf2f7}
+.account-quick-actions{row-gap:8px}
+@media(max-width:760px){
+ .company-snapshot{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .detail-task-row{align-items:flex-start}
+ .detail-task-row>.btn{flex:0 0 auto}
+ .priority-state{margin-left:0}
+}

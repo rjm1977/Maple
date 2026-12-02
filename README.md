@@ -1,44 +1,35 @@
-# FSI Sales Engine v0.13.0 recovery snapshot
+# FSI Sales Engine
 
-**Status: PARTIAL SOURCE RECOVERY. Do not deploy this branch.**
+Private business application for South Wales Fork Trucks Hire Ltd.
 
-This branch preserves the exact recoverable source files from the READY Vercel Preview deployment created on 2 December 2026:
+## Current release
 
-- Deployment ID: `dpl_UEJNTXs7ECwVoeAw4BUK5weatuau`
-- Preview URL: `https://fsi-sales-intelligence-oj6mqwjn6-rjm2.vercel.app`
-- Release reported by the application: `v0.13.0`
+- **Preview:** v0.14.0 workflow and Company 360 upgrade in progress
+- **Production:** v0.12.0 remains protected and unchanged
+- **Production data:** separate from Preview
+- **AI:** Groq free-tier model `openai/gpt-oss-20b`; no paid fallback
+- **AI safety:** no automatic CRM writes or email sending; human approval remains required
 
-## Included
+## Source recovery warning
 
-- CRM shell, dashboard and client-side application
-- Company/Accounts and Prospecting interface
-- AI Copilot interface
-- Email composer interface
-- Road Mode interface
-- Package manifest, Vercel configuration and the exact email-status API handler
+This repository contains a verified recovery of the application UI and supporting configuration from the v0.13.0 Preview deployment, plus the v0.14.0 client-side upgrade.
 
-All recovered source files are stored under `src/`, matching the paths in the deployment source tree. Static client files were recovered from the Preview deployment itself. Configuration and the email-status handler were recovered from Vercel's deployment file contents.
-
-## Missing source files
-
-These four server-side handlers are part of the live Preview deployment but could not be recovered completely because Vercel's source-content response truncated their contents:
+The following deployed server-side functions are **not yet included as readable source** because the source retrieval service truncated them:
 
 - `src/api/assistant.js`
 - `src/api/demo-company.js`
 - `src/api/send-email.js`
 - `src/api/state.js`
 
-They have deliberately **not** been replaced with guessed or empty implementations. The current live Preview continues to run its existing deployed functions, but this Git branch is not a complete buildable replacement.
+The exact already-deployed Vercel file hashes are available in the recovery notes and have been reused for Preview-only deployment. Do not connect this partial repository to automatic Vercel deployment or promote it to Production until those API files have been restored and independently reviewed.
 
-## Safety and data boundaries
+## Data protection
 
-- This is a code recovery snapshot only. It does not contain the Vercel Blob CRM data.
-- Environment variables and credentials are not stored in this repository.
-- Do not copy Preview data into Production or change the storage paths as part of source recovery.
-- Production was not changed during this recovery.
-- Vercel SSO/deployment protection must remain enabled.
-- Do not connect this partial branch to automatic Vercel deployment or promote it to Production.
+- Do not alter or combine the Production and Preview Blob storage paths.
+- Do not import synthetic Preview records into Production.
+- Keep Vercel SSO protection enabled.
+- Do not add credentials, API keys or app passwords to Git.
+- Preserve the simplified one-screen prospect form.
+- Preserve the Groq free-tier model and human approval gates.
 
-## Next recovery task
-
-Recover and verify the four missing server-side handlers from an authoritative source, then add them to this branch. After that, validate the full project build and exercise state reads/writes, AI requests and email configuration against a separate Preview environment before considering any release.
+See [FSI 2.0 programme](docs/FSI-2.0-programme.md) and [release acceptance checks](docs/release-acceptance.md).
