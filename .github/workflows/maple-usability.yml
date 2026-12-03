@@ -2,7 +2,7 @@ name: Maple Workshop salesperson usability audit
 on:
   push:
     branches: [test/fsi-engineering]
-    paths: ['scripts/salesperson-usability-audit.mjs','.github/workflows/maple-usability.yml']
+    paths: ['src/**','scripts/salesperson-usability-audit.mjs','scripts/relational-*.mjs','.github/workflows/maple-usability.yml']
   workflow_dispatch:
 permissions:
   contents: read
