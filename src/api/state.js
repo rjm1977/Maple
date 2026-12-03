@@ -1,4 +1,5 @@
 import {integratedFixture} from "./integrated-fixture.js";
+import {moneyAmount,decimalNumber,wonDeal} from "../intelligence.js";
 import { get, head, put, BlobNotFoundError, BlobPreconditionFailedError } from "@vercel/blob";
 
 export const integratedPreviewPath = "fsi-connected-memory-v1/fictional-crm.json";
@@ -49,13 +50,28 @@ export function validateStateIntegrity(state) {
         for (const field of ["value","quotedValue","grossProfit","probability","quantity","quoteValidity"]) {
           const v = row[field];
           if (v == null || v === "") continue;
-          if ((typeof v !== "number" && typeof v !== "string") || !Number.isFinite(Number(v)) || Number(v) < 0) throw new Error("Invalid opportunity " + field);
+          if ((typeof v !== "number" && typeof v !== "string") || !Number.isFinite(Number(v)) || (field!=="grossProfit"&&Number(v) < 0)) throw new Error("Invalid opportunity " + field);
           if (field === "probability" && Number(v) > 100) throw new Error("Invalid opportunity probability");
           if (["quantity","quoteValidity"].includes(field) && !Number.isInteger(Number(v))) throw new Error("Invalid opportunity " + field);
         }
       }
     }
   }
+}
+// Keep legacy values readable and permit unrelated saves, but never introduce new malformed amounts.
+export function validateFinancialChanges(next,current){
+ const old=new Map(current.opportunities.map(o=>[o.id,o]));
+ for(const o of next.opportunities){
+  const before=old.get(o.id);
+  for(const field of ["value","quotedValue","grossProfit","bookedValue","realisedGp","probability","quantity","quoteValidity"]){
+   const v=o[field];if(v==null||v==="")continue;
+   if(before&&Object.is(v,before[field]))continue;
+   const monetary=["value","quotedValue","grossProfit","bookedValue","realisedGp"].includes(field);
+   const n=monetary?moneyAmount(v,{allowNegative:["grossProfit","realisedGp"].includes(field)}):decimalNumber(v);
+   if(n===null||(!monetary&&n<0)||field==="probability"&&n>100||["quantity","quoteValidity"].includes(field)&&!Number.isInteger(n))throw Error("Invalid opportunity "+field);
+  }
+  if((o.bookedValue!=null&&o.bookedValue!==""||o.realisedGp!=null&&o.realisedGp!=="")&&!wonDeal(o)&&( !before||before.stage!==o.stage||before.status!==o.status||before.bookedValue!==o.bookedValue||before.realisedGp!==o.realisedGp))throw Error("Booked value and realised GP require a confirmed won opportunity");
+ }
 }
 function respond(res, status, payload) {
   res.statusCode = status;
@@ -120,6 +136,7 @@ export function createHandler(storage = { get, head, put }, pathname = integrate
       if (current.exists ? !sameTag(body.version, current.version) : body.version !== null) {
         return respond(res, 409, { error: "The CRM has changed since it was loaded. Reload before saving again." });
       }
+      try { validateFinancialChanges(next,current.state); } catch(e){return respond(res,400,{error:"Invalid financial change: "+e.message+". No records were changed."});}
       const options = {
         access: "private", addRandomSuffix: false,
         contentType: "application/json", cacheControlMaxAge: 60,
