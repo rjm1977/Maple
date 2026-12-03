@@ -146,10 +146,10 @@ function intelligencePanel(){
 }
 function captureForm(activity,result){
  const c=company(activity.companyId);if(!c)return;
- const proposals=captureProposals(result.proposals,activity),deals=captureDeals(state,activity),newDeals=proposals.filter(p=>p.kind==="opportunity"&&!captureMatch(state,activity,p)),linkedTasks=state.tasks.filter(t=>t.companyId===c.id&&t.sourceActivityId===activity.id&&!doneTask(t));
+ const proposals=captureProposals(result.proposals,activity),deals=captureDeals(state,activity),newDeals=proposals.filter(p=>p.kind==="opportunity"&&!captureMatch(state,activity,p)),linkedTasks=state.tasks.filter(t=>t.companyId===c.id&&t.sourceActivityId===activity.id&&!t.aiCaptureKind&&!doneTask(t));
  captureReview={activityId:activity.id,companyId:c.id,version,proposals};
  const labels={opportunity:"Potential opportunity · value not confirmed",equipment:"Reported fleet · not a verified asset",task:"Follow-up reminder"};
- const rows=proposals.map((p,i)=>{const exists=captureMatch(state,activity,p),off=exists?"disabled":"";
+ const rows=proposals.map((p,i)=>{const exists=p.kind==="task"?state.tasks.some(t=>t.id===activity.id+"-capture-"+p.key):captureMatch(state,activity,p),off=exists?"disabled":"";
  const linkChoices=[["","No specific opportunity"],...deals.map(o=>[o.id,"Existing: "+(o.title||o.name)]),...newDeals.map(o=>["new:"+o.key,"New: "+o.title])];
  return '<div class="capture-proposal"><label class="checkrow"><input type="checkbox" id="cap-check-'+i+'" '+off+'> '+esc(labels[p.kind])+'</label><label>Review / edit description</label><input id="cap-title-'+i+'" maxlength="180" value="'+esc(p.title)+'" '+off+'><small>Evidence: “'+esc(p.evidence)+'”</small>'+(p.kind==="task"?'<label>Confirm follow-up date</label><input id="cap-date-'+i+'" type="date" value="'+esc(p.dueDate)+'" '+off+'><label>Connect to opportunity (optional)</label><select id="cap-link-'+i+'" '+off+'>'+linkChoices.map(([k,l])=>'<option value="'+esc(k)+'" '+(k&&k===activity.opportunityId?'selected':'')+'>'+esc(l)+'</option>').join("")+'</select>'+(linkedTasks.length?'<label class="checkrow"><input type="checkbox" id="cap-separate-'+i+'"> This is separate from the existing action(s): '+esc(linkedTasks.map(t=>t.title).join("; "))+'</label>':""):"")+(exists?'<p class="muted">Matching record already exists. No duplicate will be created.</p>':"")+'</div>';}).join("");
  modal("Intelligent Capture · review proposed updates",name(c)+" · "+(activity.siteId?(siteFor(state.sites,c.id,activity.siteId)?.name||"Recorded depot"):"No specific depot")+" · Nothing saved until approved.",
@@ -161,6 +161,7 @@ async function prepareCapture(activityId){
  const activity=state.activities.find(a=>a.id===activityId),c=activity&&company(activity.companyId);
  if(!activity||!c)return toast("Saved note not found.");
  if(activity.aiReviewedAt)return toast("This note has already been reviewed. Open the linked records to make changes.");
+ if(Array.isArray(activity.aiPendingProposals)&&activity.aiPendingProposals.length&&activity.aiCaptureSource===captureSource(activity))return captureForm(activity,{proposals:activity.aiPendingProposals,summary:"Continue reviewing the saved suggestions. Previously approved records are retained.",questions:[]});
  const key=JSON.stringify([version,activityId]),cached=captureCache.get(key);
  if(cached&&cached.expires>Date.now())return captureForm(activity,cached.result);
  if(Date.now()<captureCooldown)return toast("Free AI is cooling down. Use the company record manually or try again shortly.");
@@ -183,14 +184,14 @@ async function approveCapture(reviewOnly=false){
  const activity=state.activities.find(a=>a.id===review.activityId&&a.companyId===review.companyId),c=company(review.companyId);
  if(!activity||!c||activity.aiReviewedAt)return toast("This note is no longer available for review.");
  const now=new Date().toISOString();let plan;
- if(reviewOnly){if(!confirm("Mark this note reviewed without creating records?"))return;plan={records:[],activityPatch:{aiReviewedAt:now,aiApprovedIds:[]}};}
+ if(reviewOnly){if(!confirm("Mark this note reviewed without creating records?"))return;plan={records:[],activityPatch:{aiReviewedAt:now,aiApprovedIds:activity.aiApprovedIds||[],aiPendingProposals:[]}};}
  else {
   const choices=review.proposals.flatMap((p,i)=>$("#cap-check-"+i)?.checked?[{key:p.key,title:$("#cap-title-"+i)?.value,dueDate:$("#cap-date-"+i)?.value||"",link:$("#cap-link-"+i)?.value||"",confirmSeparate:!!$("#cap-separate-"+i)?.checked}]:[]);
   try{plan=planCapture(state,activity.id,review.proposals,choices,now);}catch(e){return toast(e.message);}
  }
  for(const {collection,record} of plan.records)state[collection].unshift(record);
  Object.assign(activity,plan.activityPatch);
- if(await save()){captureReview=null;close();render();toast(plan.records.length+" approved CRM record(s) saved; note marked reviewed.");}
+ if(await save()){captureReview=null;close();render();toast(plan.records.length+" approved CRM record(s) saved; "+(plan.activityPatch.aiPendingProposals?.length?"remaining suggestions available for review.":"note marked reviewed."));}
  else $("#capture-status").textContent="Save not confirmed. Your selections remain here. Reload to verify before retrying.";
 }
 function siteOptions(cid){return [["","No specific site recorded"],...sitesFor(state.sites,cid).map(s=>[s.id,s.name||s.postcode||"Site"])];}
