@@ -1,0 +1,63 @@
+name: Maple Workshop Industrial Atlas bulk and map lab
+on:
+  push:
+    branches: [test/fsi-engineering]
+    paths: ['scripts/atlas_bulk.py','scripts/atlas_bulk_test.py','scripts/overpass-diagnostic.mjs','.github/workflows/atlas-lab.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 scripts/atlas_bulk_test.py
+  official-companies-house:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -u scripts/atlas_bulk.py --live
+  overpass-diagnostic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: node scripts/overpass-diagnostic.mjs
+  regional-map-extract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Install open source osmium tool
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+      - name: One official Wales extract, offline filtering
+        run: |
+          set -eu
+          dir="$(mktemp -d)"
+          trap 'rm -rf "$dir"' EXIT
+          curl --fail --silent --show-error --max-time 180 --max-filesize 250000000 --proto '=https' https://download.geofabrik.de/europe/united-kingdom/wales-latest.osm.pbf -o "$dir/wales.pbf"
+          echo "MAPLE OSM WALES bytes $(stat -c %s "$dir/wales.pbf")"
+          osmium fileinfo -e -j "$dir/wales.pbf" > "$dir/full-info.json"
+          osmium tags-filter --omit-referenced "$dir/wales.pbf" nwr/man_made=works,warehouse nwr/industrial=warehouse,logistics nwr/building=warehouse -o "$dir/facilities.pbf"
+          osmium fileinfo -e -j "$dir/facilities.pbf" > "$dir/filtered-info.json"
+          python3 - "$dir" <<'PY'
+          import json,sys
+          from pathlib import Path
+          p=Path(sys.argv[1])
+          for n in ("full","filtered"):
+              d=json.loads((p/(n+"-info.json")).read_text())
+              counts=d["data"]["count"]
+              print("MAPLE OSM "+n+" "+json.dumps(counts))
+              if n=="filtered":assert sum(counts.get(k,0) for k in ("nodes","ways","relations"))>0
+          print("MAPLE OSM OFFLINE EXTRACT PASSED; objects only, no verified occupiers or coordinates published")
+          PY
