@@ -1,5 +1,6 @@
 import stateHandler from "./state.js";
-import {parseQuestion,validReport,businessReport,reportTypes,unsupportedQuestion} from "../business-answers.js";
+import {parseQuestion,businessReport,reportTypes} from "../business-answers.js";
+import {maySuggest,suggestedQuestions} from "../commercial-intent.js";
 const MODEL="openai/gpt-oss-20b";
 const schema={type:"object",properties:{type:{type:"string",enum:[...reportTypes,"unsupported"]},query:{type:"string"},target:{type:"number"}},required:["type","query","target"],additionalProperties:false};
 const respond=(res,status,body)=>{res.statusCode=status;res.setHeader("Content-Type","application/json; charset=utf-8");res.setHeader("Cache-Control","private, no-store");res.setHeader("X-Content-Type-Options","nosniff");return res.end(JSON.stringify(body));};
@@ -10,7 +11,7 @@ export async function classifyQuestion(question,fetcher=fetch){
  if(!r.ok)return null;
  const d=await r.json(),choice=d.choices?.[0];if(choice?.finish_reason==="length")return null;
  let result;try{result=JSON.parse(choice?.message?.content)}catch{return null;}
- return validReport(result);
+ return result&&Object.hasOwn(suggestedQuestions,result.type)?{type:result.type}:null;
 }
 export function createBusinessHandler(loadState=read,classify=classifyQuestion){return async(req,res)=>{
  if(process.env.VERCEL_ENV!=="preview")return respond(res,404,{error:"Preview only."});
@@ -21,11 +22,13 @@ export function createBusinessHandler(loadState=read,classify=classifyQuestion){
  try{
  const current=await loadState();if(current.status!==200)return respond(res,current.status,current.body);
  if(!Object.hasOwn(b,"version")||b.version!==current.body.version)return respond(res,409,{error:"Workspace changed. Reload before asking again."});
- let plan=parseQuestion(q),mode="rules";if(!plan&&!unsupportedQuestion(q)){mode="ai";try{plan=validReport(await classify(q));}catch{plan=null;}}
- if(mode==="ai"&&plan?.type==="target")plan=null; // Never accept an AI-created financial target.
- if(mode==="ai"&&plan?.type==="search"){const tokens=v=>v.toLowerCase().match(/[\p{L}\p{N}]+/gu)||[];const input=new Set(tokens(q));if(!tokens(plan.query).every(t=>input.has(t)))plan=null;}
- if(!plan)return respond(res,200,{supported:false,mode,version:current.body.version,message:"I could not safely interpret that question. Try a supported report or search recorded evidence. No records were changed."});
+ const plan=parseQuestion(q),mode="rules";
+ if(!plan){
+  let suggestion=null;if(maySuggest(q)){try{const r=await classify(q);suggestion=r&&Object.hasOwn(suggestedQuestions,r.type)?suggestedQuestions[r.type]:null;}catch{}}
+  return respond(res,200,{supported:false,mode:suggestion?"ai-suggestion":"rules",version:current.body.version,message:suggestion?"I can suggest a report, but I need you to confirm that it answers your question.":"I could not interpret every restriction. Try an exact account or depot name, a supported date window, or a literal evidence search. No records were changed.",suggestion});
+ }
  const today=new Date().toLocaleDateString("en-CA",{timeZone:"Europe/London"}),report=businessReport(current.body.state,plan,today);
+ if(report.needsClarification)return respond(res,200,{supported:false,mode,version:current.body.version,message:report.message});
  return respond(res,200,{supported:true,mode,version:current.body.version,report});
  }catch{return respond(res,500,{error:"Could not read commercial records. No changes were made."});}
 };}
