@@ -1,0 +1,16 @@
+import assert from "node:assert/strict";
+import {createAssistantHandler} from "../src/api/assistant.js";
+import {planCapture} from "../src/capture-plan.js";
+if(process.env.VERCEL_ENV!=="preview")throw Error("Preview only");
+const state={schemaVersion:6,companies:[{id:"a",name:"Fictional test account"}],sites:[{id:"s",companyId:"a",name:"Fictional depot"}],contacts:[],equipment:[],opportunities:[],tasks:[],activities:[{id:"n",companyId:"a",siteId:"s",type:"call",notes:"Needs lithium contract hire. Call on 2026-12-03. No stacker required."}],settings:{}};
+const handler=createAssistantHandler(async()=>({status:200,body:{state,version:"fictional"}}));
+let response;await handler({method:"POST",body:{action:"capture",companyId:"a",activityId:"n"}},{statusCode:200,setHeader(){},end(raw){response={status:this.statusCode,body:JSON.parse(raw)}}});
+assert.equal(response.status,200,"Live AI returned "+response.status+" "+(response.body.error||""));
+const p=response.body.result.proposals;
+assert.ok(p.some(x=>x.kind==="opportunity"&&/lithium/i.test(x.title)),"No supported lithium requirement");
+assert.ok(p.some(x=>x.kind==="task"&&x.dueDate==="2026-12-03"),"No supported dated follow-up");
+assert.ok(!p.some(x=>/stacker/i.test(x.title)),"Negated stacker incorrectly proposed");
+const before=JSON.stringify(state);
+const plan=planCapture(state,"n",p,p.filter(x=>x.kind==="opportunity"||x.kind==="task").map(x=>({key:x.key,title:x.title,dueDate:x.dueDate,link:x.kind==="task"?"new:"+p.find(y=>y.kind==="opportunity").key:""})),"2026-12-03T10:00:00Z");
+assert.ok(plan.records.length>=2);assert.equal(JSON.stringify(state),before);
+console.log("FSI LIVE AI SMOKE PASSED: actual configured provider, supported proposals, negative requirement excluded, read-only approval plan.");
