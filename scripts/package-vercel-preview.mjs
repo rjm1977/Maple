@@ -1,0 +1,12 @@
+import {copyFileSync,mkdirSync,readdirSync,rmSync} from "node:fs";
+import {basename,extname} from "node:path";
+import {fileURLToPath} from "node:url";
+if(process.env.VERCEL_ENV==="production"){
+ throw new Error("This source recovery and Company 360 build are Preview only; do not promote.");
+}
+const src=new URL("../src/",import.meta.url),dist=new URL("../dist/",import.meta.url);
+const names=readdirSync(src,{withFileTypes:true}).filter(f=>f.isFile()&&basename(f.name)===f.name&&/^[a-z0-9][a-z0-9.-]*$/.test(f.name)&&[".js",".css",".html"].includes(extname(f.name))).map(f=>f.name);
+if(!["index.html","crm.js","service-coverage.js","account-locations.js","road.html"].every(x=>names.includes(x)))throw new Error("Missing required FSI Preview assets.");
+rmSync(fileURLToPath(dist),{recursive:true,force:true});mkdirSync(dist,{recursive:true});
+for(const f of names)copyFileSync(new URL(f,src),new URL(f,dist));
+console.log("FSI Preview: packaged "+names.length+" web assets (API source and private files excluded).");

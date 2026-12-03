@@ -7,3 +7,5 @@ Use Accounts → a company → **What do we supply?**. The location buttons and 
 - Existing fleet and opportunities can be assigned to an existing site in Edit. Road visits and CRM calls can record the site and carry it into their linked follow-up. The Open Road Mode and Open CRM record links retain the selected site. No existing records are backfilled or imported.
 - Test: install Playwright 1.51.1 and Leaflet 1.9.4 for the isolated harness and run `node scripts/company-sites-smoke.cjs` after installing Playwright Chromium. It uses real SQLite, the packaged Leaflet library with synthetic tiles, and fictional records only.
 - This change does not alter Vercel settings, storage credentials, the live app, or SSO. The known recovered-source limitation around the send-email handler remains a separate production release blocker.
+
+The repository-root Vercel build is explicitly Preview-only. It packages the static client into a dedicated output directory and routes the recovered existing handlers through Vercel's root API directory. It does not replace, copy or simulate the unrecovered email-sending handler. Do not promote this branch to Production.

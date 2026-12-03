@@ -1,0 +1,10 @@
+{
+  "framework": null,
+  "buildCommand": "node scripts/package-vercel-preview.mjs",
+  "outputDirectory": "dist",
+  "functions": {
+    "api/state.js": {"maxDuration": 15},
+    "api/assistant.js": {"maxDuration": 15},
+    "api/demo-company.js": {"maxDuration": 15}
+  }
+}
