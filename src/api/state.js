@@ -1,7 +1,7 @@
 import {integratedFixture} from "./integrated-fixture.js";
 import { get, head, put, BlobNotFoundError, BlobPreconditionFailedError } from "@vercel/blob";
 
-export const integratedPreviewPath = "fsi-integrated-360-v1/fictional-crm.json";
+export const integratedPreviewPath = "fsi-connected-memory-v1/fictional-crm.json";
 const COLLECTIONS = ["companies", "contacts", "sites", "equipment", "opportunities", "tasks", "activities"];
 const EMPTY = {
   schemaVersion: 6, companies: [], contacts: [], sites: [], equipment: [],
@@ -24,6 +24,7 @@ export function validateStateIntegrity(state) {
   const companyIds = new Set(state.companies.map(x => x.id));
   const mustLink = new Set(["contacts","sites","equipment","opportunities"]);
   const primary = new Set();
+  const sites=new Map(state.sites.map(r=>[r.id,r])),deals=new Map(state.opportunities.map(r=>[r.id,r]));
   for (const key of COLLECTIONS) {
     const ids = new Set();
     for (const row of state[key]) {
@@ -32,6 +33,13 @@ export function validateStateIntegrity(state) {
       if (key !== "companies") {
         const linked = row.companyId !== undefined && row.companyId !== null && row.companyId !== "";
         if ((linked || mustLink.has(key)) && !companyIds.has(row.companyId)) throw new Error("Missing company link in " + key);
+      }
+      if(key!=="companies"&&key!=="sites"&&row.siteId){
+        if(sites.get(row.siteId)?.companyId!==row.companyId)throw new Error("Invalid depot link in "+key);
+      }
+      if((key==="tasks"||key==="activities")&&row.opportunityId){
+        const deal=deals.get(row.opportunityId);
+        if(!deal||deal.companyId!==row.companyId||(row.siteId&&deal.siteId&&row.siteId!==deal.siteId))throw new Error("Invalid opportunity link in "+key);
       }
       if (key === "contacts" && row.isPrimary) {
         if (primary.has(row.companyId)) throw new Error("Multiple primary contacts for one company");
@@ -88,7 +96,8 @@ export function createHandler(storage = { get, head, put }, pathname = integrate
       // If the representation tag is present, require the same content version.
       const representation = item.blob?.etag;
       if (representation && !sameTag(representation, after.etag)) continue;
-      return { state: normalise(JSON.parse(raw)), version: strong(after.etag), exists: true };
+      const state=normalise(JSON.parse(raw));validateStateIntegrity(state);
+      return { state, version: strong(after.etag), exists: true };
     }
     throw new StateConflict("CRM changed during read. Reload before saving.");
   }
