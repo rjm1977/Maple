@@ -20,8 +20,8 @@ function evidenceContext(source,evidence){
  while((start=normalized.indexOf(needle,start))>=0){
   const end=start+needle.length;
   if((start===0||! /[\p{L}\p{N}]/u.test(normalized[start-1]))&&(end===normalized.length||! /[\p{L}\p{N}]/u.test(normalized[end]))){
-   const left=normalized.slice(0,start).split(/(?<!\d)[.!?;]\s+|[!?;]\s*/).pop();
-   const right=normalized.slice(end).split(/(?<!\d)[.!?;]\s+|[!?;]\s*/)[0];
+   const left=normalized.slice(0,start).split(/[.!?;]\s+|[!?;]\s*/).pop();
+   const right=normalized.slice(end).split(/[.!?;]\s+|[!?;]\s*/)[0];
    contexts.push(left+needle+right);
   }
   start=end;
@@ -30,7 +30,7 @@ function evidenceContext(source,evidence){
 }
 function groundedTitle(title,evidence){
  const supported=new Set(tokens(evidence));
- return tokens(title).every(t=>supported.has(t)||stopWords.has(t));
+ return tokens(title).every(t=>supported.has(t)||stopWords.has(t))&&[...title.matchAll(/[£$€%]/g)].every(m=>evidence.includes(m[0]));
 }
 export function captureProposals(raw,activity){
  const source=captureSource(activity),out=[],seen=new Set(),counts={};
@@ -99,6 +99,6 @@ export function planCapture(state,activityId,raw,choices,now){
   }
  }
  const approvedIds=[...new Set([...(Array.isArray(a.aiApprovedIds)?a.aiApprovedIds:[]),...records.map(x=>x.record.id)])];
- const remaining=proposals.filter(p=>!selected.has(p.key)&&!approvedIds.includes(captureId(a.id,p.key))&&!captureMatch(state,a,p));
+ const remaining=proposals.filter(p=>!selected.has(p.key)&&!approvedIds.includes(captureId(a.id,p.key))&&!(p.kind!=="task"&&captureMatch(state,a,p)));
  return {records,activityPatch:{aiReviewedAt:remaining.length?"":now,aiApprovedIds:approvedIds,aiPendingProposals:remaining,aiCaptureSource:captureSource(a)}};
 }
