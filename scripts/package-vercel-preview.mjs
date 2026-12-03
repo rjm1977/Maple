@@ -9,7 +9,7 @@ if(process.env.VERCEL_ENV==="production"){
 for(const file of ["src/crm.js","src/revenue.js","src/commercial-loop.js","src/radar.js","src/capture-plan.js","src/api/assistant.js"]){
  execFileSync(process.execPath,["--check",file],{stdio:"inherit"});
 }
-execFileSync(process.execPath,["--test","tests/commercial-integrity.test.mjs","tests/brain-priorities.test.mjs","tests/brain-audit-fixes.test.mjs","tests/intelligent-capture.test.mjs"],{stdio:"inherit"});
+execFileSync(process.execPath,["--test","tests/commercial-integrity.test.mjs","tests/brain-priorities.test.mjs","tests/brain-audit-fixes.test.mjs","tests/intelligent-capture.test.mjs","tests/capture-hardening.test.mjs"],{stdio:"inherit"});
 const src=new URL("../src/",import.meta.url),dist=new URL("../dist/",import.meta.url);
 const names=readdirSync(src,{withFileTypes:true}).filter(f=>f.isFile()&&basename(f.name)===f.name&&/^[a-z0-9][a-z0-9.-]*$/.test(f.name)&&[".js",".css",".html"].includes(extname(f.name))).map(f=>f.name);
 if(!["index.html","crm.js","service-coverage.js","account-locations.js","road.html"].every(x=>names.includes(x)))throw new Error("Missing required FSI Preview assets.");
