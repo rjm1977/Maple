@@ -1,0 +1,10 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {explicitDatedTasks,reconcileCapture,planCapture} from "../src/capture-plan.js";
+import {validateStateIntegrity} from "../src/api/state.js";
+const note=notes=>({id:"n",companyId:"a",siteId:"s",notes});
+test("explicit ISO follow-up survives missing or badly phrased model proposal",()=>{const a=note("Needs lithium contract hire. Call on 2026-12-03. No stacker required.");const r=reconcileCapture([{kind:"opportunity",title:"Lithium contract hire",evidence:"Needs lithium contract hire"},{kind:"task",title:"Arrange discussion",evidence:"Call on 2026-12-03",dueDate:""}],a);assert.equal(r.proposals.length,2);assert.equal(r.proposals[0].dueDate,"2026-12-03");assert.equal(r.diagnostics.providerOpportunities,1);assert.equal(r.diagnostics.explicitDatedTasks,1);});
+test("explicit rule never duplicates an equivalent AI action",()=>{const a=note("Call on 2026-12-03.");const r=reconcileCapture([{kind:"task",title:"Call customer",evidence:"Call on 2026-12-03",dueDate:"2026-12-03"}],a);assert.equal(r.proposals.length,1);});
+test("negative conditional relative invalid and conflicting dates do not create local commitments",()=>{for(const q of ["Do not call on 2026-12-03.","Call on 2026-02-30.","Call next Tuesday.","Call on 2026-12-03 if required.","Call on 2026-12-03. Cancel the call.","Call on 2026-12-03. Do not contact customer.","Call on 2026-12-03. Move it to Friday."])assert.deepEqual(explicitDatedTasks(note(q)),[],q);});
+test("multiple independent explicit actions retain separate source evidence",()=>{const p=explicitDatedTasks(note("Call on 2026-12-03. Email on 2026-12-04."));assert.equal(p.length,2);assert.notEqual(p[0].key,p[1].key);});
+test("storage rejects missing depot even on a personal commitment",()=>{const s={companies:[],sites:[],contacts:[],equipment:[],opportunities:[],activities:[],tasks:[{id:"t",siteId:"missing"}],settings:{}};assert.throws(()=>validateStateIntegrity(s),/Invalid depot link/);});

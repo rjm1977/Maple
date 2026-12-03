@@ -36,7 +36,7 @@ export function validateStateIntegrity(state) {
         if ((linked || mustLink.has(key)) && !companyIds.has(row.companyId)) throw new Error("Missing company link in " + key);
       }
       if(key!=="companies"&&key!=="sites"&&row.siteId){
-        if(sites.get(row.siteId)?.companyId!==row.companyId)throw new Error("Invalid depot link in "+key);
+        if(!sites.has(row.siteId)||!row.companyId||sites.get(row.siteId).companyId!==row.companyId)throw new Error("Invalid depot link in "+key);
       }
       if((key==="tasks"||key==="activities")&&row.opportunityId){
         const deal=deals.get(row.opportunityId);

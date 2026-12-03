@@ -50,6 +50,30 @@ export function captureProposals(raw,activity){
  }
  return out;
 }
+// Explicit, unambiguous dated actions are extracted locally; AI is not responsible for copying dates.
+// No relative date inference, automatic booking, or interpretation of conditional language.
+export function explicitDatedTasks(activity){
+ const source=captureSource(activity),out=[];
+ if(!source)return out;
+ const clauses=source.split(/(?<=[.!?;])\s+|[\r\n]+/).map(s=>s.trim());
+ for(const clause of clauses){
+  const evidence=clause.replace(/[.!?;]+$/,"").trim();
+  const match=evidence.match(/^(Call|Phone|Email|Follow up|Follow-up|Contact)(?: (?:the )?(?:customer|client))? on (\d{4}-\d{2}-\d{2})$/i);
+  if(!match||!validDate(match[2]))continue;
+  // Contradictory / conditional actions elsewhere in the note require human review.
+  const other=clauses.filter(c=>c!==clause);
+  if(other.some(c=>/\b(?:call|phone|email|follow.up|contact|appointment|commitment|action|it|that)\b/i.test(c)&&(negative.test(c)||uncertain.test(c)||/\b(?:instead|reschedul|postpon|change|move|but)\w*\b/i.test(c))))continue;
+  out.push({kind:"task",title:match[1]+" customer",evidence,dueDate:match[2]});
+ }
+ return captureProposals(out,activity);
+}
+export function reconcileCapture(raw,activity){
+ const model=captureProposals(raw,activity),explicit=explicitDatedTasks(activity);
+ const overlap=(p,t)=>p.kind==="task"&&(norm(p.evidence).includes(norm(t.evidence))||norm(t.evidence).includes(norm(p.evidence)));
+ const replaced=model.filter(p=>!explicit.some(t=>overlap(p,t)));
+ const combined=captureProposals([...explicit,...replaced],activity);
+ return {proposals:combined,diagnostics:{providerAccepted:model.length,providerOpportunities:model.filter(p=>p.kind==="opportunity").length,explicitDatedTasks:combined.filter(p=>explicit.some(t=>t.key===p.key)).length}};
+}
 export const captureId=(activityId,key)=>String(activityId)+"-capture-"+key;
 export function captureMatch(state,activity,p,title=p.title,scope={}){
  const rows=state[collections[p.kind]]||[];

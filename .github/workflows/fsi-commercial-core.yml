@@ -1,7 +1,7 @@
 name: FSI Commercial Core regression
 on:
   push:
-    branches: [feature/fsi-commercial-core, feature/fsi-financial-core, feature/fsi-structured-intent]
+    branches: [feature/fsi-commercial-core, feature/fsi-financial-core, feature/fsi-structured-intent, feature/fsi-live-ai-cloud]
   workflow_dispatch:
 permissions:
   contents: read
