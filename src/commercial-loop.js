@@ -27,7 +27,7 @@ export function commercialLoop(state,today){
  }
  const add=(r)=>{if(!companies.has(r.companyId))return;const a=signals.get(r.companyId)||[];a.push(r);signals.set(r.companyId,a);};
  for(const r of priorities(state,today))if(!r.taskId)add({...r,source:"Commercial record",rank:r.rank*10+10});
- for(const r of radar(state,today))add({...r,when:r.due,value:null,rank:r.rank*10+5});
+ for(const r of radar(state,today,{allSignals:true}))add({...r,when:r.due,value:null,rank:r.rank*10+5});
  const stock=normaliseStockFocus(state.settings?.stockFocus);
  let stockMatches=0,stockConflicts=0;
  if(stock)for(const r of matchStock(stock,requirementsFromState(state))){
@@ -42,10 +42,14 @@ export function commercialLoop(state,today){
   const pending=tasks.get(cid)||[];
   const unmatched=[];
   for(const r of unique){
+   // Completion is evidence-specific and date-specific. Merely ticking off a task is not proof a contract renewed.
+   const reviewed=r.equipmentId&&r.evidenceDate&&state.tasks.some(t=>t.companyId===cid&&closedTask(t)&&t.equipmentId===r.equipmentId&&t.evidenceKey===r.id&&t.evidenceDate===r.evidenceDate&&state.activities.some(a=>a.id===t.outcomeActivityId&&a.companyId===cid&&a.completedTaskId===t.id&&a.notes?.trim()&&a.outcome==="connected"));
+   if(reviewed)continue;
+   if(r.reviewTiming){unmatched.push(r);continue;}
    // Only attach evidence to the commitment it actually belongs to.
    const candidates=pending.filter(t=>t.radarKey===r.id||
     (r.opportunityId&&t.opportunityId===r.opportunityId)||
-    (r.equipmentId&&t.equipmentId===r.equipmentId&&t.evidenceKey===r.id)||
+    (r.equipmentId&&t.equipmentId===r.equipmentId&&t.evidenceKey===r.id&&(!t.evidenceDate||t.evidenceDate===r.evidenceDate))||
     (r.sourceActivityId&&t.sourceActivityId===r.sourceActivityId));
    if(!candidates.length){unmatched.push(r);continue;}
    const t=[...candidates].sort((a,b)=>(a.dueDate||"9999").localeCompare(b.dueDate||"9999")||a.id.localeCompare(b.id))[0];
