@@ -464,7 +464,7 @@ function compactInteraction(c,task){
 
 function commercialLoopPanel(loop){
  const rows=loop.actions.slice(0,5),stock=loop.stock;
- return '<section class="panel sell-panel" aria-label="Intelligence recommendations"><div class="panelhead"><div><h2>Next best commercial actions</h2><p>Evidence from customer history, pipeline, Radar and stock. One recommendation per account; no automatic tasks or emails.</p></div><span class="sell-count">'+loop.actions.length+'</span></div><div class="panelbody"><div class="toolbar"><button class="btn" data-market-open>Discover public tenders</button><a class="btn" href="/intelligence-lab.html?pane=memory">Search memory</a><a class="btn" href="/intelligence-lab.html?pane=stock">Stock focus</a><a class="btn" href="/intelligence-lab.html?pane=capture">Capture intelligence</a></div>'+(stock?'<p class="capture-source"><b>Stock focus: '+esc(stock.label)+'</b> · '+loop.stockMatches+' potential requirement matches · '+loop.stockConflicts+' conflicts excluded. Not technical approval.</p>':'')+(rows.length?rows.map(r=>'<div class="signal-row"><div><b>'+esc(r.companyName)+' · '+esc(r.title)+'</b><small>'+esc(r.reason)+'</small><small>'+esc(r.source||"Commercial evidence")+(r.value!=null?' · '+money(r.value)+' estimated total':'')+'</small>'+r.supporting.map(s=>'<small>Also: '+esc(s.title)+' · '+esc(s.reason)+'</small>').join("")+'</div><div class="priority-actions">'+(r.opportunityId?'<button class="btn" data-opp-edit="'+esc(r.opportunityId)+'">Review deal</button>':'')+'<button class="btn primary" data-selling-call="'+esc(r.companyId)+'">Prepare &amp; record call</button></div></div>').join(""):'<p class="muted">No unscheduled recommendations. Existing commitments stay above; new evidence will appear after capture.</p>')+'<p class="muted">'+rows.length+' of '+loop.actions.length+' accounts shown. More detail below in the supporting views.</p></div></section>';
+ return '<section class="panel sell-panel" aria-label="Intelligence recommendations"><div class="panelhead"><div><h2>Next best commercial actions</h2><p>FSI Brain · independent opportunities and fleet dates, without hiding them behind unrelated tasks. No automatic tasks or emails.</p></div><span class="sell-count">'+loop.actions.length+'</span></div><div class="panelbody"><div class="toolbar"><button class="btn" data-market-open>Discover public tenders</button><a class="btn" href="/intelligence-lab.html?pane=memory">Search memory</a><a class="btn" href="/intelligence-lab.html?pane=stock">Stock focus</a><a class="btn" href="/intelligence-lab.html?pane=capture">Capture intelligence</a></div>'+(stock?'<p class="capture-source"><b>Stock focus: '+esc(stock.label)+'</b> · '+loop.stockMatches+' potential requirement matches · '+loop.stockConflicts+' conflicts excluded. Not technical approval.</p>':'')+(rows.length?rows.map(r=>'<div class="signal-row"><div><b>'+esc(r.companyName)+' · '+esc(r.title)+'</b><small>'+esc(r.reason)+'</small><small>'+esc(r.source||"Commercial evidence")+(r.value!=null?' · '+money(r.value)+' estimated total':'')+'</small>'+r.supporting.slice(0,3).map(s=>'<small>Also: '+esc(s.title)+' · '+esc(s.reason)+'</small>').join("")+'</div><div class="priority-actions">'+(r.opportunityId?'<button class="btn" data-opp-edit="'+esc(r.opportunityId)+'">Review deal</button>':'')+'<button class="btn primary" data-selling-call="'+esc(r.companyId)+'">Prepare &amp; record call</button></div></div>').join(""):'<p class="muted">No unscheduled recommendations. Existing commitments stay above; new evidence will appear after capture.</p>')+'<p class="muted">'+rows.length+' of '+loop.actions.length+' accounts shown. More detail below in the supporting views.</p></div></section>';
 }
 function work(){
  const loop=commercialLoop(state,today());
@@ -543,6 +543,17 @@ async function prepareIntegratedAI(button){
  }catch(e){if(slot.isConnected)slot.textContent=e.message;}
  finally{button.disabled=false;}
 }
+function brainAccountPanel(c,scope){
+ const loop=commercialLoop(state,today()),account=loop.actions.find(r=>r.companyId===c.id);
+ if(!account)return "";
+ const rows=[account,...account.supporting].filter(r=>{
+  if(!scope)return true;
+  const recordSite=r.siteId||(r.opportunityId?state.opportunities.find(o=>o.id===r.opportunityId)?.siteId:"")||(r.equipmentId?state.equipment.find(e=>e.id===r.equipmentId)?.siteId:"")||(r.sourceActivityId?state.activities.find(a=>a.id===r.sourceActivityId)?.siteId:"");
+  return recordSite===scope;
+ });
+ if(!rows.length)return "";
+ return '<section class="detailsection" aria-label="FSI Brain recommendations"><div class="detail-section-heading"><h3>✦ FSI Brain · commercial opportunities</h3></div><p class="muted">Suggestions from recorded evidence, not agreed customer actions. Review before committing.</p>'+rows.map(r=>'<div class="detailrow"><div><b>'+esc(r.title)+'</b><p>'+esc(r.reason)+'</p><small>'+esc(r.source||"Commercial record")+'</small></div><div class="priority-actions">'+(r.opportunityId?'<button class="btn" data-opp-edit="'+esc(r.opportunityId)+'">Review deal</button>':r.equipmentId?'<button class="btn" data-edit-equipment="'+esc(r.equipmentId)+'">Review machine</button>':'')+'<button class="btn" data-selling-call="'+esc(c.id)+'">Prepare conversation</button></div></div>').join("")+'</section>';
+}
 function detail(){
  const c=company(selected);if(!c){selected="";return crm();}
  const pane=accountViews.get(c.id)||"overview",selection=coverageSelection(c.id),scope=selection.site;
@@ -562,7 +573,7 @@ function detail(){
  const siteButton=(id,label)=>'<button type="button" class="coverage-chip" data-coverage-site="'+esc(id)+'" aria-pressed="'+(scope===id)+'">'+esc(label)+'</button>';
  const panes=[["overview","Overview"],["deals","Enquiries & quotes"],["actions","Actions & bookings"],["history","People & history"],["fleet","Sites & fleet"]];
  const details={
-  overview:renderServiceCoverage(c,state,selection,today(),esc,{compactOverview:true}),
+  overview:brainAccountPanel(c,scope)+renderServiceCoverage(c,state,selection,today(),esc,{compactOverview:true}),
   deals:'<section class="detailsection"><div class="detail-section-heading"><h3>Enquiries & quotes · '+ops.length+'</h3><button class="btn" data-create="opportunity" data-context-company="'+esc(c.id)+'">＋ Add opportunity</button></div>'+opportunityBlock+(!scope?accountRevenue(c):'')+'</section>',
   actions:'<section class="detailsection"><h3>Actions & bookings · '+ts.length+'</h3>'+actionBlock+'</section>',
   history:'<section class="detailsection"><div class="detail-section-heading"><h3>People & history</h3><button class="btn" data-create="contact" data-context-company="'+esc(c.id)+'">Add contact</button></div>'+'<p>'+esc([c.address,c.town,c.postcode,c.industry,c.source].filter(Boolean).join(" · "))+'</p>'+contactBlock+activityBlock+'</section>',
