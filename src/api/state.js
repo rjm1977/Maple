@@ -1,8 +1,7 @@
+import {integratedFixture} from "./integrated-fixture.js";
 import { get, head, put, BlobNotFoundError, BlobPreconditionFailedError } from "@vercel/blob";
 
-const PATH = process.env.VERCEL_ENV === "production"
-  ? "fsi-live-v06/state.json"
-  : "fsi-preview-v07/state.json";
+export const integratedPreviewPath = "fsi-integrated-360-v1/fictional-crm.json";
 const COLLECTIONS = ["companies", "contacts", "sites", "equipment", "opportunities", "tasks", "activities"];
 const EMPTY = {
   schemaVersion: 6, companies: [], contacts: [], sites: [], equipment: [],
@@ -67,7 +66,7 @@ class StateConflict extends Error {}
 
 // Read content without CDN cache. Obtain the write precondition from the
 // Blob metadata API, not the HTTP representation's possibly weak ETag.
-export function createHandler(storage = { get, head, put }, pathname = PATH) {
+export function createHandler(storage = { get, head, put }, pathname = integratedPreviewPath, initialState = () => structuredClone(EMPTY)) {
   async function metadata() {
     try { return await storage.head(pathname); }
     catch (e) { if (notFound(e)) return null; throw e; }
@@ -77,7 +76,7 @@ export function createHandler(storage = { get, head, put }, pathname = PATH) {
       const before = await metadata();
       if (!before) {
         const after = await metadata();
-        if (!after) return { state: structuredClone(EMPTY), version: null, exists: false };
+        if (!after) return { state: initialState(), version: null, exists: false };
         continue;
       }
       if (!validTag(before.etag)) throw new Error("Storage did not supply a valid version");
@@ -130,4 +129,9 @@ export function createHandler(storage = { get, head, put }, pathname = PATH) {
     }
   };
 }
-export default createHandler();
+const preview = createHandler(undefined, integratedPreviewPath, () => integratedFixture(EMPTY));
+export default function stateHandler(req,res){
+  if(process.env.VERCEL_ENV!=="preview")return respond(res,404,{error:"This integrated CRM build is available only in Preview."});
+  if(req.method==="PUT"&&req.headers?.["sec-fetch-site"]==="cross-site")return respond(res,403,{error:"Invalid request origin."});
+  return preview(req,res);
+}

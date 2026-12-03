@@ -1,0 +1,6 @@
+# Integrated Company 360 Preview
+Open `/?start=360`. This starts on the compact Sales Radar. `/` still starts at classic My Work; the sidebar can reach either.
+The focused account, calls, tasks, calendar, opportunities, Road Mode and full Copilot now use the original CRM API and shared records. The separate Radar proof page is not the entry point for this version.
+This branch is Preview-only, with its own private Blob key and a fictional starting account. It never reads the production CRM key, the previous ordinary Preview key, or the older Radar proof key. The deployed source was recovered and extended from the original FSI app; the original production deployment was not edited. No production migrations, paid plans or live email sending were enabled.
+Survey bookings inherit an opportunity’s saved depot; the same linked opportunity receives the findings, which are visible in its quote editor. The won handler uses the original conversion and confirmed handover logic. Printing an FSI draft does not send a quote or create immutable quote revisions.
+The integration test exercises the original interface and versioned CRM handler with an isolated private-Blob test adapter and a controlled AI response. It proves behaviour before hosting, not live Groq or Blob credentials. Protected Vercel runtime verification requires a signed-in session.

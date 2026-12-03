@@ -20,7 +20,7 @@ const clip=(v,n=220)=>typeof v==="string"?v.slice(0,n):typeof v==="number"||type
 const pick=(x,keys)=>Object.fromEntries(keys.map(k=>[k,clip(x?.[k],k==="notes"||k==="description"?400:220)]).filter(([,v])=>v!==undefined&&v!==""));
 function reply(res,status,body){res.statusCode=status;res.setHeader("Content-Type","application/json; charset=utf-8");res.setHeader("Cache-Control","private, no-store, max-age=0");res.setHeader("X-Content-Type-Options","nosniff");return res.end(JSON.stringify(body));}
 async function readState(){let response;const res={statusCode:200,setHeader(){},end(raw){response={status:this.statusCode,body:JSON.parse(raw)}}};await stateHandler({method:"GET"},res);return response;}
-function contextFor(state,cid){
+function contextFor(state,cid,sid=""){
  const c=state.companies.find(x=>x.id===cid||x.companyId===cid);
  if(!c)return null;
  const keys={
@@ -34,7 +34,7 @@ function contextFor(state,cid){
  const linked=x=>x.companyId===cid||x.customerId===cid||x.accountId===cid;
  const out={company:pick(c,["name","companyName","type","status","stage","industry","sector","town","source","notes","nextAction","nextActionDate"]),recordCounts:{}};
  for(const [k,fields] of Object.entries(keys)){
-  const all=state[k].filter(linked).sort((a,b)=>String(b.updatedAt||b.createdAt||"").localeCompare(String(a.updatedAt||a.createdAt||"")));
+  const all=state[k].filter(x=>linked(x)&&(!sid||(k==="sites"?x.id===sid:x.siteId===sid))).sort((a,b)=>String(b.updatedAt||b.createdAt||"").localeCompare(String(a.updatedAt||a.createdAt||"")));
   out.recordCounts[k]=all.length;
   out[k]=all.slice(0,k==="contacts"?3:k==="activities"?4:5).map(x=>pick(x,fields));
  }
@@ -50,7 +50,9 @@ export default async function handler(req,res){
  if(typeof body?.companyId!=="string"||body.companyId.length>200||!Object.hasOwn(ACTIONS,body.action))return reply(res,400,{error:"Choose a CRM company and a valid AI action."});
  try{
   const current=await readState();if(current.status!==200)return reply(res,current.status,current.body);
-  const context=contextFor(current.body.state,body.companyId);
+  const requestedSite=typeof body.siteId==="string"?body.siteId:"";
+  if(requestedSite&&!current.body.state.sites.some(s=>s.id===requestedSite&&s.companyId===body.companyId))return reply(res,400,{error:"Choose a site belonging to the selected company."});
+  const context=contextFor(current.body.state,body.companyId,requestedSite);
   if(!context)return reply(res,404,{error:"The selected company does not exist in the current CRM."});
   const capture=body.action==="capture",activity=capture?current.body.state.activities.find(a=>a.id===body.activityId&&a.companyId===body.companyId):null;
   if(capture&&!activity)return reply(res,404,{error:"Select a saved activity belonging to this company."});
