@@ -1,0 +1,25 @@
+name: FSI Brain audit
+on:
+  push:
+    branches:
+      - feature/fsi-brain-audit-fixes
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify JavaScript syntax
+        run: |
+          node --check src/crm.js
+          node --check src/revenue.js
+          node --check src/commercial-loop.js
+          node --check src/radar.js
+      - name: Run commercial regression tests
+        run: node --test tests/commercial-integrity.test.mjs tests/brain-priorities.test.mjs tests/brain-audit-fixes.test.mjs
