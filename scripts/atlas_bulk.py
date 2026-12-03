@@ -98,7 +98,14 @@ def build(paths,output,source_date):
         if os.path.exists(tmp):os.unlink(tmp)
 def live():
     opener=build_opener(SameOrigin())
-    date,urls=catalogue_parts(fetch(opener,CATALOGUE))
+    try:
+        date,urls=catalogue_parts(fetch(opener,CATALOGUE))
+    except ValueError as e:
+        # Pinned recovery manifest from the publisher's 3 Dec 2026 published file listing.
+        # Never guess a newer month or call a partial set a complete snapshot.
+        print("MAPLE ATLAS CATALOGUE UNAVAILABLE",str(e),"; testing published December manifest",flush=True)
+        date="2026-12-03"
+        urls=[CATALOGUE+f"BasicCompanyData-{date}-part{i}_7.zip" for i in range(1,8)]
     print("MAPLE ATLAS OFFICIAL SNAPSHOT",date,"parts",len(urls),flush=True)
     with tempfile.TemporaryDirectory() as d:
         paths=[]
