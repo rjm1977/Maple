@@ -43,3 +43,11 @@ export function duplicateProposal(state,companyId,kind,title){
  const key={opportunity:"opportunities",equipment:"equipment",task:"tasks"}[kind];if(!key)return false;
  return state[key].some(r=>r.companyId===companyId&&(kind==="equipment"||kind==="task"&&!closedTask(r)||kind==="opportunity"&&!closedDeal(r))&&normalize(kind==="equipment"?[r.make||r.brand,r.model||r.name].filter(Boolean).join(" "):r.title||r.name)===normalize(title));
 }
+
+ // Shared integrity rules for task and deal scope.
+ export const validSite=(state,cid,sid)=>!sid||state.sites.some(s=>s.id===sid&&s.companyId===cid);
+ export const compatibleScope=(state,cid,a,b)=>validSite(state,cid,a)&&validSite(state,cid,b)&&(!a||!b||a===b);
+ export function knownEstimate(o){
+  if(!o||closedDeal(o)||o.estimateKnown===false||!["number","string"].includes(typeof o.value)||String(o.value).trim()===""||!Number.isFinite(Number(o.value)))return null;
+  const n=Number(o.value);return n>0||n===0&&o.estimateKnown===true?n:null;
+ }
