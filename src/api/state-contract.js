@@ -42,7 +42,7 @@ export function validateStateIntegrity(state) {
         if(!deal||deal.companyId!==row.companyId||(row.siteId&&deal.siteId&&row.siteId!==deal.siteId))throw new Error("Invalid opportunity link in "+key);
       }
       if(key==="activities"&&row.hunterSourceId){
-        if(typeof row.hunterSourceId!=="string"||!/^fsa:[1-9]\\d*$/.test(row.hunterSourceId)||row.sourceUrl!=="https://ratings.food.gov.uk/business/"+row.hunterSourceId.slice(4)||!companyIds.has(row.companyId)||hunterSources.has(row.hunterSourceId))throw Error("Invalid or duplicate Hunter evidence");
+        if(typeof row.hunterSourceId!=="string"||!/^fsa:[1-9]\d*$/.test(row.hunterSourceId)||row.sourceUrl!=="https://ratings.food.gov.uk/business/"+row.hunterSourceId.slice(4)||!companyIds.has(row.companyId)||hunterSources.has(row.hunterSourceId))throw Error("Invalid or duplicate Hunter evidence");
         hunterSources.add(row.hunterSourceId);
       }
       if(key==="tasks"&&row.hunterSourceId){const source=activityIndex.get(row.sourceActivityId);if(!source||source.companyId!==row.companyId||source.hunterSourceId!==row.hunterSourceId||hunterTasks.has(row.hunterSourceId))throw Error("Invalid or duplicate Hunter task");hunterTasks.add(row.hunterSourceId);}
