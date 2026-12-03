@@ -1,0 +1,7 @@
+import test from "node:test";import assert from "node:assert/strict";import {hunterShortlist,prospectBrief} from "../src/hunter-qualification.js";
+const p=(id,name,address,category="Manufacturers/packers")=>({id:"fsa:"+id,name,address,postcode:"SA11 1AA",category,sourceUrl:"https://ratings.food.gov.uk/business/"+id});
+const state={companies:[{id:"x",name:"Existing Ltd"}],activities:[{hunterSourceId:"fsa:4"}]};
+test("new first, evidence strength second; no purchase score",()=>{const rows=[p(4,"Recorded Ltd","Factory"),p(3,"Existing Limited","Factory"),p(1,"Alpha Ltd","Unit 1"),p(2,"Zulu Ltd","Warehouse")];const out=hunterShortlist(state,rows);assert.deepEqual(out.map(r=>r.prospect.id),["fsa:2","fsa:1","fsa:3","fsa:4"]);assert.ok(out.every(r=>r.brief.intent==="Unknown"));});
+test("draft is conditional and questions sector-specific; no generated contact",()=>{const b=prospectBrief(p(2,"Zulu Ltd","Warehouse","Distributors/Transporters"));assert.match(b.questions[0],/distribution/);assert.match(b.draft,/if this is relevant/);assert.equal(b.intent,"Unknown");assert.ok(!("email" in b));});
+test("reject forged source link and duplicate source rows",()=>{const a=p(1,"Alpha Ltd","Unit 1");assert.equal(prospectBrief({...a,sourceUrl:"https://example.org"}),null);assert.equal(hunterShortlist(state,[a,a]).length,1);});
+test("projection read only",()=>{const before=JSON.stringify(state);hunterShortlist(state,[p(1,"Alpha Ltd","Unit 1")]);assert.equal(JSON.stringify(state),before);});

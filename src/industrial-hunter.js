@@ -4,7 +4,7 @@ const s=v=>typeof v==="string"?v.trim():"";
 const clean=v=>s(v).slice(0,180);
 const key=v=>s(v).toLowerCase().replace(/[^a-z0-9]/g,"");
 export function normaliseIndustrial(elements,zone){
- const box=industrialZones[zone];if(!box)throw Error("Unknown search zone");
+ const box=Object.hasOwn(industrialZones,zone)?industrialZones[zone]:null;if(!box)throw Error("Unknown search zone");
  const out=new Map();
  for(const e of Array.isArray(elements)?elements:[]){
   const t=e?.tags||{},type=e?.type,id=e?.id;
@@ -20,7 +20,7 @@ export function normaliseIndustrial(elements,zone){
  return [...out.values()].sort((a,b)=>a.name.localeCompare(b.name)||a.sourceUrl.localeCompare(b.sourceUrl));
 }
 export async function scanIndustrial(zone,{fetcher=fetch,now=()=>new Date()}={}){
- const box=industrialZones[zone];if(!box)throw Error("Unknown search zone");
+ const box=Object.hasOwn(industrialZones,zone)?industrialZones[zone]:null;if(!box)throw Error("Unknown search zone");
  const bbox=box.join(","),query='[out:json][timeout:8];(nwr["man_made"~"^(works|warehouse)$"]["name"]('+bbox+');nwr["man_made"~"^(works|warehouse)$"]["operator"]('+bbox+');nwr["industrial"~"^(warehouse|logistics)$"]["name"]('+bbox+');nwr["building"="warehouse"]["operator"]('+bbox+'););out center 201;';
  const result={source:"OpenStreetMap",zone,checkedAt:now().toISOString(),complete:false,scanned:0,facilities:[],error:"",scope:"Approximate search box, not a council boundary. Mapped facilities may be vacant, closed or mislabelled; occupier and buying intent unverified."};
  try{
@@ -29,7 +29,7 @@ export async function scanIndustrial(zone,{fetcher=fetch,now=()=>new Date()}={})
   const reader=response.body.getReader(),chunks=[];let size=0;while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>2_000_000){await reader.cancel();throw Error("Source response too large");}chunks.push(value);}
   const data=JSON.parse(Buffer.concat(chunks).toString("utf8"));if(!Array.isArray(data.elements))throw Error("Invalid source");
   const rows=normaliseIndustrial(data.elements,zone);result.scanned=data.elements.length;result.facilities=rows.slice(0,100);result.complete=!data.remark&&data.elements.length<201&&rows.length<=100;if(data.remark)result.error="Source reported an incomplete query";
- }catch(e){result.error="Map source unavailable or request limited ("+(/HTTP \d+/.test(e.message)?e.message:"request failed")+"). No results inferred.";}
+ }catch(e){result.error="Map source unavailable or request limited ("+(/HTTP \d+/.test(e.message)?e.message:e.name==="TimeoutError"||e.name==="AbortError"?"request deadline exceeded":e.cause?.code&&/^[A-Z0-9_]+$/.test(e.cause.code)?e.cause.code:"request failed")+"). No results inferred.";}
  return result;
 }
 export function industrialMatches(state,name){const k=key(name.replace(/\b(?:limited|ltd|plc|llp)\b/gi,""));return k?state.companies.filter(c=>key(s(c.name||c.companyName).replace(/\b(?:limited|ltd|plc|llp)\b/gi,""))===k).map(c=>c.id):[];}
