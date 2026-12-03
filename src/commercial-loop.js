@@ -1,7 +1,7 @@
 // Read-only, evidence-first orchestration. No API calls or automatic record creation.
 import {priorities} from "./revenue.js";
 import {radar} from "./radar.js";
-import {closedTask,validDate} from "./intelligence.js";
+import {closedTask,validDate,compatibleScope} from "./intelligence.js";
 import {matchStock,requirementsFromState} from "./supercharge.js";
 
 export function normaliseStockFocus(input){
@@ -47,10 +47,11 @@ export function commercialLoop(state,today){
    if(reviewed)continue;
    if(r.reviewTiming){unmatched.push(r);continue;}
    // Only attach evidence to the commitment it actually belongs to.
-   const candidates=pending.filter(t=>t.radarKey===r.id||
+   const scopedSite=r.siteId||state.opportunities.find(o=>o.id===r.opportunityId&&o.companyId===cid)?.siteId||state.equipment.find(e=>e.id===r.equipmentId&&e.companyId===cid)?.siteId||state.activities.find(a=>a.id===r.sourceActivityId&&a.companyId===cid)?.siteId||"";
+   const candidates=pending.filter(t=>compatibleScope(state,cid,t.siteId,scopedSite)&&(t.radarKey===r.id||
     (r.opportunityId&&t.opportunityId===r.opportunityId)||
     (r.equipmentId&&t.equipmentId===r.equipmentId&&t.evidenceKey===r.id&&(!t.evidenceDate||t.evidenceDate===r.evidenceDate))||
-    (r.sourceActivityId&&t.sourceActivityId===r.sourceActivityId));
+    (r.sourceActivityId&&t.sourceActivityId===r.sourceActivityId)));
    if(!candidates.length){unmatched.push(r);continue;}
    const t=[...candidates].sort((a,b)=>(a.dueDate||"9999").localeCompare(b.dueDate||"9999")||a.id.localeCompare(b.id))[0];
    (commitmentHints[t.id]??=[]).push(r);
