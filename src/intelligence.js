@@ -2,6 +2,7 @@
 const canonical=v=>typeof v==="string"?v.trim().toLowerCase().replace(/\s+/g," "):"";
 const terminalTask=new Set(["done","completed","closed","cancelled","canceled"]);
 export const closedTask=t=>terminalTask.has(canonical(t?.status));
+export const cancelledTask=t=>["cancelled","canceled"].includes(canonical(t?.status));
 export const completedTask=t=>["done","completed","closed"].includes(canonical(t?.status));
 const terminalDeal=new Set(["won","lost","deferred","closed","cancelled"]);
 const dealToken=v=>({ "won / closed":"won",canceled:"cancelled"}[canonical(v)]||canonical(v));

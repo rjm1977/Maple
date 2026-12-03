@@ -19,7 +19,7 @@ test("undated task for a specific quote receives the relevant evidence",()=>{
  const loop=commercialLoop(s,today);assert.ok(loop.commitmentHints.t.some(r=>r.id==="quote:q"));assert.ok(!all(loop).some(r=>r.opportunityId==="q"));
 });
 test("multiple independent machine events survive an unrelated task",()=>{
- const s=fresh();s.tasks.push({id:"t",companyId:"c",status:"open",dueDate:today});
+ const s=fresh();s.sites.push({id:"neath",companyId:"c"},{id:"cardiff",companyId:"c"});s.tasks.push({id:"t",companyId:"c",status:"open",dueDate:today});
  s.equipment.push({id:"e1",companyId:"c",siteId:"neath",make:"CAT",contractEndDate:"2026-12-20",serviceDueDate:"2026-12-05"},{id:"e2",companyId:"c",siteId:"cardiff",make:"Mitsubishi",contractEndDate:"2026-12-15"});
  const rows=all(commercialLoop(s,today));for(const id of ["contractEndDate:e1","serviceDueDate:e1","contractEndDate:e2"])assert.ok(rows.some(r=>r.id===id));
  assert.equal(rows.find(r=>r.id==="contractEndDate:e2").siteId,"cardiff");

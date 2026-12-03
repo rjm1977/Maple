@@ -9,7 +9,7 @@ import {searchMemory,memoryIndex,accountMemory} from "/commercial-memory.js";
 import {priorities,brief,searchLinks,companyResearchLinks,evidenceSignals,signalTypes,publicUrl,calculator,nearbyAccounts,decisionReasons} from "/revenue.js";
 import {renderPerformance,drillRecords,renderAccountMatrix} from "/performance-ui.js";
 import {accountMatrix,dealHealth,serviceCategories} from "/performance.js";
-import {commercialAlerts,noteSource,validDate,compatibleScope,closedTask,closedDeal,commercialIssues,recordedEstimate,dealLifecycle} from "/intelligence.js";
+import {commercialAlerts,noteSource,validDate,compatibleScope,closedTask,closedDeal,commercialIssues,recordedEstimate,dealLifecycle,cancelledTask,knownEstimate,validRecordScope} from "/intelligence.js";
 import {captureSource,captureProposals,captureMatch,captureDeals,planCapture} from "/capture-plan.js";
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],id=()=>globalThis.crypto?.randomUUID?.()||"fsi-"+Date.now().toString(36)+Math.random().toString(36).slice(2),today=()=>new Date().toLocaleDateString("en-CA"),day=n=>{const d=new Date(today()+"T12:00:00");d.setDate(d.getDate()+n);return d.toLocaleDateString("en-CA")},esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])),money=n=>new Intl.NumberFormat("en-GB",{style:"currency",currency:"GBP",maximumFractionDigits:0}).format(Number(n)||0),empty=()=>({schemaVersion:6,companies:[],contacts:[],sites:[],equipment:[],opportunities:[],tasks:[],activities:[],settings:{territory:"South Wales, West Wales, South Gloucestershire, Bristol and Herefordshire"}});
 const coverageSelections=new Map();
@@ -692,14 +692,14 @@ function detail(){
  +'<nav class="integrated-panes" aria-label="Company 360 sections">'+panes.map(([key,label])=>'<button data-account-pane="'+key+'" aria-pressed="'+(pane===key)+'">'+label+'</button>').join("")+'</nav>'
  +(pane==="overview"?'<article class="integrated-next"><div><small>NEXT AGREED MOVE</small><h2>'+esc(next?.title||"No action recorded here")+'</h2><p>'+esc(next?.dueDate||"Use a real customer conversation to set the next step.")+'</p><div id="integrated-ai" aria-live="polite"></div></div><div class="integrated-links">'+(next?actionButton(next):'<button class="primary" data-360-log>Log conversation</button>')+'<button class="btn" data-360-ai>Prepare with AI</button></div></article>':'')+(details[pane]||details.overview)+'</section>';
 }function pipeline(){
- const stages=SALES_STAGES,open=state.opportunities.filter(o=>!closedOpportunity(o)),total=open.reduce((a,o)=>a+(Number(o.value)||0),0);
+ const stages=SALES_STAGES,open=state.opportunities.filter(o=>!closedOpportunity(o)&&validRecordScope(state,o)),total=open.reduce((a,o)=>a+(knownEstimate(o)??0),0),unknown=open.filter(o=>knownEstimate(o)===null).length,review=state.opportunities.filter(o=>dealLifecycle(o).conflict||!validRecordScope(state,o)||closedOpportunity(o)&&!["won","lost","deferred"].includes(dealLifecycle(o).decision)),reviewIds=new Set(review.map(o=>o.id));
  return heading("Sales Pipeline","Every equipment requirement from first qualification to the final decision.")
- +'<div class="toolbar"><span class="muted">'+open.length+' open opportunities · '+money(total)+' open pipeline value · '+state.opportunities.length+' total records</span><button class="primary" data-create="opportunity">＋ New opportunity</button></div>'
- +'<div class="columns pipeline-columns">'+stages.map(stage=>{
-  const rows=state.opportunities.filter(o=>stageLabel(o)===stage);
+ +'<div class="toolbar"><span class="muted">'+open.length+' open opportunities · '+money(total)+' known estimated total · '+unknown+' unknown · '+state.opportunities.length+' total records</span><button class="primary" data-create="opportunity">＋ New opportunity</button></div>'
+ +(review.length?'<section class="panel panelbody" style="margin-bottom:12px"><h3>Historical / conflicting records for review</h3>'+review.map(o=>'<div class="signal-row"><div><b>'+esc(o.title||o.name||"Opportunity")+'</b><small>'+esc(o.stage||"Stage unknown")+' · '+esc(o.status||"Status unknown")+' · excluded from active totals</small></div><button class="btn" data-opp-edit="'+esc(o.id)+'">Review</button></div>').join("")+'</section>':"")+'<div class="columns pipeline-columns">'+stages.map(stage=>{
+  const rows=state.opportunities.filter(o=>!reviewIds.has(o.id)&&stageLabel(o)===stage);
   return '<section class="column"><h3>'+stage+' <span>'+rows.length+'</span></h3>'+(rows.map(o=>{
-   const c=company(o.companyId),value=Number(o.value)||0;
-   return '<article class="opp"><b>'+esc(o.title||o.name||"Opportunity")+'</b><small>'+esc(c?name(c):o.companyName||"Unlinked company")+'</small><strong>'+money(value)+'</strong><small>Estimated total · '+esc(priceLabel(o))+' quoted</small><small>'+esc(o.kind||"Equipment")+(o.model?" · "+esc(o.model):"")+(o.quantity?" · Qty "+esc(o.quantity):"")+'</small>'+dealHealth(o,today()).slice(0,3).map(s=>'<small class="deal-health">'+esc(s)+'</small>').join("")+'<div class="opp-controls"><select data-opp-stage="'+esc(o.id)+'">'+stages.map(s=>'<option value="'+esc(s)+'"'+(s===stageLabel(o)?" selected":"")+'>'+s+'</option>').join("")+'</select><button class="btn" data-opp-edit="'+esc(o.id)+'">Edit</button><button class="btn" data-opp-quote="'+esc(o.id)+'">Quote</button></div></article>';
+   const c=company(o.companyId),value=recordedEstimate(o);
+   return '<article class="opp"><b>'+esc(o.title||o.name||"Opportunity")+'</b><small>'+esc(c?name(c):o.companyName||"Unlinked company")+'</small><strong>'+(value===null?"Unknown":money(value))+'</strong><small>Estimated total · '+esc(priceLabel(o))+' quoted</small><small>'+esc(o.kind||"Equipment")+(o.model?" · "+esc(o.model):"")+(o.quantity?" · Qty "+esc(o.quantity):"")+'</small>'+dealHealth(o,today()).slice(0,3).map(s=>'<small class="deal-health">'+esc(s)+'</small>').join("")+'<div class="opp-controls"><select data-opp-stage="'+esc(o.id)+'">'+stages.map(s=>'<option value="'+esc(s)+'"'+(s===stageLabel(o)?" selected":"")+'>'+s+'</option>').join("")+'</select><button class="btn" data-opp-edit="'+esc(o.id)+'">Edit</button><button class="btn" data-opp-quote="'+esc(o.id)+'">Quote</button></div></article>';
   }).join("")||'<div class="muted">No opportunities</div>')+'</section>';
  }).join("")+'</div>';
 }
@@ -718,7 +718,7 @@ function calendar(){
  const monthName=calendarMonth.toLocaleDateString("en-GB",{month:"long",year:"numeric"});
  const monthPrefix=y+"-"+String(m+1).padStart(2,"0");
  const monthTasks=state.tasks.filter(t=>String(t.dueDate||"").startsWith(monthPrefix));
- const counts=["site-survey","part-ex-valuation","prospecting-day","customer-visit"].map(k=>monthTasks.filter(t=>calType(t)===k).length);
+ const counts=["site-survey","part-ex-valuation","prospecting-day","customer-visit"].map(k=>monthTasks.filter(t=>calType(t)===k&&!cancelledTask(t)).length);
  const stats=[["Site surveys",counts[0]],["Part-ex valuations",counts[1]],["Prospecting days",counts[2]],["Customer visits",counts[3]]];
  let cellsHtml="";
  for(let n=0;n<cells;n++){
@@ -726,7 +726,7 @@ function calendar(){
   const visible=events.slice(0,3).map(t=>{
    const type=calType(t),done=closedTask(t);
    const time=t.allDay?"All day":t.startTime||"";
-   return '<button class="cal-event '+esc(type.replace(/[^a-z-]/g,""))+(done?" is-done":"")+'" data-cal-open="'+esc(t.id)+'" title="'+esc((time?time+" · ":"")+t.title)+'"><span>'+esc(time?time+" ":"")+'</span>'+esc(t.title||calTypeLabel(type))+'</button>';
+   return '<button class="cal-event '+esc(type.replace(/[^a-z-]/g,""))+(done?" is-done":"")+'" data-cal-open="'+esc(t.id)+'" title="'+esc((time?time+" · ":"")+t.title)+'"><span>'+esc(time?time+" ":"")+'</span>'+esc(t.title||calTypeLabel(type))+(cancelledTask(t)?" · Cancelled":"")+'</button>';
   }).join("");
   const more=events.length>3?'<button class="cal-more" data-cal-more="'+key+'">+'+(events.length-3)+' more</button>':"";
   cellsHtml+='<div class="cal-day '+(!inMonth?"outside":"")+(todayFlag?" is-today":"")+'"><div class="cal-dayhead"><b>'+d.getDate()+'</b><button class="cal-add" data-cal-add="'+key+'" title="Add booking">+</button></div><div class="cal-dayevents">'+visible+more+'</div></div>';
@@ -777,19 +777,19 @@ function openCalendarEvent(idValue){
  +(c?'<p><b>Company:</b> '+esc(name(c))+'</p>':"")+(item.location?'<p><b>Location:</b> '+esc(item.location)+'</p>':"")+(item.notes?'<p><b>Notes:</b> '+esc(item.notes)+'</p>':"")
  +(item.surveyActivityId?'<p class="cal-saved">Survey findings are saved against this customer.</p>':"")
  +'</div>';
- let foot='<button class="btn" data-close>Close</button>';if(item.calendarEvent)foot+='<button class="btn" data-cal-edit="'+esc(item.id)+'">Edit booking</button>';
- if(type==="site-survey"&&!item.surveyActivityId)foot+='<button class="primary" data-cal-survey="'+esc(item.id)+'">Record survey findings</button>';
- if(type==="part-ex-valuation"&&!item.valuationActivityId)foot+='<button class="primary" data-cal-valuation="'+esc(item.id)+'">Record valuation</button>';
+ let foot='<button class="btn" data-close>Close</button>';if(item.calendarEvent&&!cancelledTask(item))foot+='<button class="btn" data-cal-edit="'+esc(item.id)+'">Edit booking</button>';
+ if(!cancelledTask(item)&&type==="site-survey"&&!item.surveyActivityId)foot+='<button class="primary" data-cal-survey="'+esc(item.id)+'">Record survey findings</button>';
+ if(!cancelledTask(item)&&type==="part-ex-valuation"&&!item.valuationActivityId)foot+='<button class="primary" data-cal-valuation="'+esc(item.id)+'">Record valuation</button>';
  if(!done)foot+='<button class="btn" data-cal-complete="'+esc(item.id)+'">Mark complete</button>';
  foot+='<button class="btn danger" data-cal-delete="'+esc(item.id)+'">Delete</button>';
- modal("Calendar booking",done?"This booking is marked complete.":"Review this booking and record the outcome.",detail,foot);
+ modal("Calendar booking",cancelledTask(item)?"This booking was cancelled. History retained.":done?"This booking is marked complete.":"Review this booking and record the outcome.",detail,foot);
 }
 async function openCalendarDay(key){
  const events=calEventsFor(key),body=events.map(t=>'<button class="cal-day-list-item" data-cal-open="'+esc(t.id)+'"><b>'+esc(t.title||calTypeLabel(calType(t)))+'</b><small>'+esc(calTypeLabel(calType(t)))+' · '+esc(t.allDay?"All day":t.startTime||"Time not set")+'</small></button>').join("")||'<p class="muted">No bookings on this date.</p>';
  modal("All bookings · "+calLabel(key),events.length+" calendar items",'<div class="cal-day-list">'+body+'</div>','<button class="btn" data-close>Close</button>');
 }
 async function completeCalendarEvent(idValue){
- const item=state.tasks.find(t=>t.id===idValue);if(!item)return;
+ const item=state.tasks.find(t=>t.id===idValue);if(!item||closedTask(item))return;
  const before=JSON.parse(JSON.stringify(item));item.status="completed";item.completedAt=new Date().toISOString();
  if(await save()){close();render();toast("Calendar item marked complete.");}else{Object.assign(item,before);toast("Could not save the completion. Please retry.");}
 }

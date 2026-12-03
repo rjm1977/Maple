@@ -8,8 +8,8 @@ const days=(a,b)=>date(a)&&date(b)?Math.round((Date.parse(b)-Date.parse(a))/8640
 const key=(type,id)=>type+":"+id;
 export function radar(state,today,{allSignals=false}={}){
  if(!validDate(today))return [];
- const rows=[],companies=new Map(state.companies.map(c=>[c.id,c])),openTasks=state.tasks.filter(t=>!closedTask(t)),reviews=new Set(state.activities.map(a=>a.radarReviewedKey).filter(Boolean));
- const push=r=>{if(!companies.has(r.companyId)||reviews.has(r.id))return;
+ const rows=[],companies=new Map(state.companies.map(c=>[c.id,c])),openTasks=state.tasks.filter(t=>!closedTask(t)),reviews=new Set(state.activities.filter(a=>validRecordScope(state,a)&&a.radarReviewedKey&&typeof a.notes==="string"&&a.notes.trim()).map(a=>a.companyId+"|"+a.radarReviewedKey));
+ const push=r=>{if(!companies.has(r.companyId)||reviews.has(r.companyId+"|"+r.id))return;
  const linked=openTasks.find(t=>t.companyId===r.companyId&&(t.radarKey===r.id||r.opportunityId&&t.opportunityId===r.opportunityId||r.sourceActivityId&&t.sourceActivityId===r.sourceActivityId));
  if(linked&&!allSignals)return; rows.push({...r,companyName:companies.get(r.companyId).name||companies.get(r.companyId).companyName||"Account"});};
  for(const e of state.equipment){if(!activeEquipment(e)||!validRecordScope(state,e))continue;const supplier=str(e.incumbentSupplier),due=validDate(e.contractEndDate)?e.contractEndDate:"",d=days(today,due);

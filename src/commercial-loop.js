@@ -43,7 +43,7 @@ export function commercialLoop(state,today){
   const unmatched=[];
   for(const r of unique){
    // Completion is evidence-specific and date-specific. Merely ticking off a task is not proof a contract renewed.
-   const reviewed=r.equipmentId&&r.evidenceDate&&state.tasks.some(t=>t.companyId===cid&&completedTask(t)&&validRecordScope(state,t)&&t.equipmentId===r.equipmentId&&t.evidenceKey===r.id&&t.evidenceDate===r.evidenceDate&&state.activities.some(a=>a.id===t.outcomeActivityId&&a.companyId===cid&&validRecordScope(state,a)&&compatibleScope(state,cid,a.siteId,t.siteId)&&a.completedTaskId===t.id&&typeof a.notes==="string"&&a.notes.trim()&&a.outcome==="connected"));
+   const reviewed=r.equipmentId&&r.evidenceDate&&state.tasks.some(t=>t.companyId===cid&&completedTask(t)&&validRecordScope(state,t)&&t.equipmentId===r.equipmentId&&t.evidenceKey===r.id&&t.evidenceDate===r.evidenceDate&&compatibleScope(state,cid,t.siteId,state.equipment.find(e=>e.id===r.equipmentId&&e.companyId===cid)?.siteId)&&state.activities.some(a=>a.id===t.outcomeActivityId&&a.companyId===cid&&validRecordScope(state,a)&&compatibleScope(state,cid,a.siteId,t.siteId)&&a.completedTaskId===t.id&&typeof a.notes==="string"&&a.notes.trim()&&a.outcome==="connected"));
    if(reviewed)continue;
    if(r.reviewTiming){unmatched.push(r);continue;}
    // Only attach evidence to the commitment it actually belongs to.
