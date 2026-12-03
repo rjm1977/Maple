@@ -1,5 +1,5 @@
 // Revenue intelligence: deterministic, transparent and free. No network calls.
-import {commercialAlerts,closedDeal,closedTask,validDate,compatibleScope,knownEstimate,historyDate,validRecordScope,wonDeal} from "./intelligence.js";
+import {commercialAlerts,closedDeal,closedTask,validDate,compatibleScope,knownEstimate,historyDate,validRecordScope,wonDeal,moneyAmount,decimalNumber} from "./intelligence.js";
 export const signalTypes=["Expansion / new site","Recruitment","Planning application","Tender / procurement","Contract award","Competitor / supplier change","Referral","Customer stated requirement","Other"];
 export const decisionReasons=["Price","Specification / fit","Availability / lead time","Existing supplier relationship","Service / support","Finance / terms","Project cancelled / postponed","Competitor selected","Customer relationship","Other","Not confirmed"];
 const text=v=>String(v??"").trim();
@@ -57,10 +57,10 @@ export function brief(state,cid,today){
  return {company:c,primary,tasks,deals,history,signals:evidenceSignals(state,cid).slice(0,3),prompts};
 }
 export function calculator({rate,quantity,periods,discount=0,cost}){
- const n=v=>typeof v==="number"||typeof v==="string"&&v.trim()!==""?Number(v):NaN;
+ const n=v=>decimalNumber(v)??NaN;
  const r=n(rate),q=n(quantity),p=n(periods),d=n(discount),k=cost===""||cost===null||cost===undefined?null:n(cost);
- if(![r,q,p,d].every(Number.isFinite)||r<0||q<1||!Number.isInteger(q)||p<1||!Number.isInteger(p)||d<0||d>100||k!==null&&(!Number.isFinite(k)||k<0))return null;
- const cents=v=>Math.round((v+Number.EPSILON)*100)/100,base=cents(r*q*p),total=cents(base*(1-d/100)),gp=k===null?null:cents(total-k);if(!Number.isFinite(base)||!Number.isFinite(total)||gp!==null&&!Number.isFinite(gp))return null;
+ if(![r,q,p,d].every(Number.isFinite)||moneyAmount(r)===null||r<0||q<1||!Number.isInteger(q)||p<1||!Number.isInteger(p)||d<0||d>100||k!==null&&(!Number.isFinite(k)||k<0))return null;
+ const cents=v=>Math.round((v+Number.EPSILON)*100)/100,base=cents(r*q*p),total=cents(base*(1-d/100)),gp=k===null?null:cents(total-k);if(moneyAmount(base)===null||moneyAmount(total)===null||gp!==null&&moneyAmount(gp,{allowNegative:true})===null)return null;
  return {base,total,discountAmount:cents(base-total),grossProfit:gp,margin:gp===null||total===0?null:gp/total*100};
 }
 export function sourceReview(state,start,end,role="personal"){

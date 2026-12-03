@@ -49,6 +49,6 @@ export function dailyPlan(state,today,loop){
  const chosen=new Set();
  for(const r of candidates){if(result.focus.length>=5)break;if(chosen.has(r.key))continue;result.focus.push(r);chosen.add(r.key);}
  const relevant=new Set([...result.now,...result.next].map(r=>r.opportunityId).filter(Boolean));
- for(const id of relevant){const o=deals.get(id);if(!o||closedDeal(o))continue;const v=amount(o);if(v===null)result.pipeline.unknownDeals++;else{result.pipeline.knownDeals++;result.pipeline.knownValue+=v;}}
+ for(const id of relevant){const o=deals.get(id);if(!o||closedDeal(o))continue;const v=amount(o);if(v===null)result.pipeline.unknownDeals++;else{result.pipeline.knownDeals++;result.pipeline.knownValue=Math.round(result.pipeline.knownValue*100+Math.round(v*100))/100;}}
  return result;
 }

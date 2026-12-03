@@ -2,7 +2,7 @@
 // The optional model chooses a supported report; it never computes financial figures or invents record IDs.
 import {dailyPlan} from "./daily-plan.js";
 import {memoryIndex,searchMemory} from "./commercial-memory.js";
-import {closedDeal,closedTask,knownEstimate,validDate,compatibleScope,validSite,activeEquipment,historyDate,validRecordScope,isCustomerInteraction} from "./intelligence.js";
+import {closedDeal,closedTask,knownEstimate,validDate,compatibleScope,validSite,activeEquipment,historyDate,validRecordScope,isCustomerInteraction,portfolioFinance,salesEstimate,quotedAmount,quotationBasis,moneyAmount} from "./intelligence.js";
 export const reportTypes=["today","quotes","pipeline","target","renewals","service","training","dormant","stock","search"];
 const clean=v=>typeof v==="string"?v.trim():"";
 const lower=v=>clean(v).toLowerCase();
@@ -11,7 +11,7 @@ const currency=n=>new Intl.NumberFormat("en-GB",{style:"currency",currency:"GBP"
 const validDeal=(s,o)=>s.companies.some(c=>c.id===o.companyId)&&validSite(s,o.companyId,o.siteId);
 const closed=closedDeal;
 const amount=knownEstimate;
-const basis=o=>lower(o.priceBasis)==="one-off"?"One-off":lower(o.priceBasis)||"Unspecified basis";
+const basis=o=>quotationBasis(o)||"Unspecified basis";
 export function unsupportedQuestion(question){
  const s=lower(question);
  // Do not let the classifier silently turn an unsupported filtered, predictive or write request into a different report.
@@ -43,7 +43,7 @@ export function parseQuestion(question){
 }
 export function validReport(raw){
  if(!raw||!reportTypes.includes(raw.type))return null;
- if(raw.type==="target")return typeof raw.target==="number"&&Number.isFinite(raw.target)&&raw.target>0&&raw.target<=1e9?{type:"target",target:raw.target}:null;
+ if(raw.type==="target")return typeof raw.target==="number"&&Number.isFinite(raw.target)&&raw.target>0&&raw.target<=1e9&&moneyAmount(raw.target)!==null?{type:"target",target:raw.target}:null;
  if(raw.type==="search"){const q=clean(raw.query);return q&&q.length<=160?{type:"search",query:q}:null;}
  return {type:raw.type};
 }
@@ -53,9 +53,9 @@ export function businessReport(state,raw,today){
  const make=(key,reason,extra={})=>{const r=byKey.get(key);return r?{key,companyId:r.companyId,companyName:r.companyName,siteName:r.siteName,title:r.title,label:r.label,reason,...extra}:null;};
  const unique=rows=>[...new Map(rows.filter(Boolean).map(r=>[r.key,r])).values()];
  const open=state.opportunities.filter(o=>validDeal(state,o)&&!closed(o));
- const sum=rows=>{let known=0,unknown=0,pence=0;for(const r of rows){if(r.value==null)unknown++;else{known++;pence+=Math.round(r.value*100);}}return {known,unknown,value:pence/100};};
+ 
  const order=(a,b)=>(b.value??-1)-(a.value??-1)||a.key.localeCompare(b.key);
- const dealRow=o=>make("opportunities:"+o.id,(o.stage||"Open")+" · "+(amount(o)===null?"Value unknown":currency(amount(o))+" recorded estimate"),{value:amount(o),basis:basis(o)});
+ const dealRow=o=>make("opportunities:"+o.id,(o.stage||"Open")+" · "+(amount(o)===null?"Value unknown":currency(amount(o))+" recorded estimate"),{value:amount(o),basis:basis(o),quotedAmount:quotedAmount(o),salesEstimate:salesEstimate(o)});
  const result={type:plan.type,today,heading:"",summary:"",notes:[],rows:[],total:0,metrics:null};
  if(plan.type==="pipeline"||plan.type==="target"||plan.type==="quotes"){
   let deals=open;
@@ -69,14 +69,14 @@ export function businessReport(state,raw,today){
    }return r;
   }).filter(Boolean);
   rows.sort(plan.type==="quotes"?(a,b)=>(b.age??-1)-(a.age??-1)||order(a,b):order);
-  const all=sum(rows),groups=Object.entries(Object.groupBy(rows,r=>r.basis)).map(([basis,items])=>({basis,...sum(items)}));result.metrics={...all,groups};result.total=rows.length;
+  const finance=portfolioFinance(deals.filter(o=>rows.some(r=>r.key==="opportunities:"+o.id)));result.metrics=finance;result.total=rows.length;
   if(plan.type==="target"){
-   const chosen=[];let pence=0;for(const r of rows){if(r.basis!=="One-off"||r.value===null||r.value<=0)continue;chosen.push(r);pence+=Math.round(r.value*100);if(pence>=Math.round(plan.target*100))break;}
-   result.rows=chosen;result.heading="Open opportunities against your target";result.metrics={...all,groups,target:plan.target,selectedValue:pence/100,shortfall:Math.max(0,Math.round(plan.target*100)-pence)/100};
-   result.summary=chosen.length+" recorded one-off opportunities total "+currency(pence/100)+" against a "+currency(plan.target)+" target.";
-   result.notes.push("Largest recorded one-off estimates first, not a prediction of win likelihood. Recurring and unspecified commercial bases are excluded from the target shortlist. Do not treat this as confirmed sales revenue.");
-  }else{result.rows=rows;result.heading=plan.type==="quotes"?"Outstanding quotations":"Open pipeline";result.summary=rows.length+" recorded open "+(plan.type==="quotes"?"quoted or negotiating deals":"opportunities")+". Known estimates are grouped by recorded price basis; "+all.unknown+" values unknown.";}
-  result.notes.push("Values are recorded estimates, not guaranteed revenue or a weighted forecast. Do not add different price bases together. Unknown values are excluded from totals.");
+   const chosen=[];let pence=0;for(const r of rows){if(r.salesEstimate===null||r.salesEstimate<=0)continue;chosen.push(r);pence+=Math.round(r.salesEstimate*100);if(pence>=Math.round(plan.target*100))break;}
+   result.rows=chosen;result.heading="Open opportunities against your target";result.metrics={...finance,target:plan.target,selectedValue:pence/100,shortfall:Math.max(0,Math.round(plan.target*100)-pence)/100};
+   result.summary=chosen.length+" recorded one-off truck sale opportunities total "+currency(pence/100)+" against a "+currency(plan.target)+" target.";
+   result.notes.push("Largest recorded one-off truck sale estimates first, not a prediction of win likelihood. Hire, other services and unclassified opportunities are excluded from the target shortlist. Do not treat this as confirmed sales revenue.");
+  }else{result.rows=rows;result.heading=plan.type==="quotes"?"Outstanding quotations":"Open pipeline";result.summary=rows.length+" recorded open "+(plan.type==="quotes"?"quoted or negotiating deals":"opportunities")+". Known estimated total: "+(finance.estimatedTotal.value===null?"unknown":currency(finance.estimatedTotal.value))+"; "+finance.estimatedTotal.unknown+" values unknown. Quoted amounts and rates are separate.";}
+  result.notes.push("Estimated totals are the recorded whole-opportunity values, not quoted rates, booked revenue or forecasts. Quote rates are grouped separately; unclassified rates are not added. Unknown values are excluded.");
  }else if(plan.type==="today"||plan.type==="stock"){
   const daily=dailyPlan(state,today),rows=plan.type==="today"?daily.now:[...daily.next.filter(r=>r.signalId?.startsWith("stock:")),...[...daily.now,...daily.later].flatMap(t=>(t.hints||[]).filter(h=>h.id?.startsWith("stock:")).map(h=>({...h,signalId:h.id})))];
   result.rows=unique(rows.map(r=>r.kind==="task"?make("tasks:"+r.taskId,r.reason):r.opportunityId?make("opportunities:"+r.opportunityId,r.reason):null));

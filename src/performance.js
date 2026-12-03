@@ -1,5 +1,5 @@
 // FSI performance engine. Pure functions; no network, no external libraries.
-import {validDate,closedDeal,closedTask,historyDate,decimalNumber,recordedEstimate,moneyAmount,wonDeal,lostDeal,activeEquipment,validRecordScope} from "./intelligence.js";
+import {validDate,closedDeal,closedTask,historyDate,decimalNumber,recordedEstimate,moneyAmount,wonDeal,lostDeal,activeEquipment,validRecordScope,sumMoney} from "./intelligence.js";
 export const dateOf=historyDate;
 export const knownNumber=decimalNumber;
 const n=v=>knownNumber(v);
@@ -32,7 +32,7 @@ export function category(o){
 const value=recordedEstimate;
 const prob=o=>{const p=n(o.probability);return p!==null&&p>=0&&p<=100&&o.probabilityKnown!==false&&(p>0||o.probabilityKnown===true)?p:null;};
 const booked=o=>moneyAmount(o.bookedValue);
-const sumKnown=(rows,fn)=>{let total=0,known=0;for(const r of rows){const v=fn(r);if(v!==null){total+=v;known++;}}return {value:known?Math.round(total*100)/100:null,known,missing:rows.length-known};};
+const sumKnown=(rows,fn)=>{const r=sumMoney(rows,fn);return {value:r.value,known:r.known,missing:r.unknown};};
 const metric=(rows,fn)=>({...sumKnown(rows,fn),ids:rows.map(x=>x.id)});
 const roleMatches=(r,filter,key)=>filter==="all"||String(r[key]||"unknown")===filter;
 export function performance(state,period,today,filter="personal"){
@@ -59,7 +59,7 @@ export function performance(state,period,today,filter="personal"){
   months.push({month,booked:rev,won:rows.length,ids:rows.map(o=>o.id)});cursor.setUTCMonth(cursor.getUTCMonth()+1);
  }
  return {period,filter,openCount:open.length,pipeline:metric(open,value),weighted:metric(open,o=>value(o)!==null&&prob(o)!==null?value(o)*prob(o)/100:null),
- wins:wins.map(o=>o.id),losses:losses.map(o=>o.id),booked:metric(wins,booked),realisedGp:metric(gpRows,o=>n(o.realisedGp)),winRate:closed.length?wins.length/closed.length:null,
+ wins:wins.map(o=>o.id),losses:losses.map(o=>o.id),booked:metric(wins,booked),realisedGp:metric(gpRows,o=>moneyAmount(o.realisedGp,{allowNegative:true})),winRate:closed.length?wins.length/closed.length:null,
  qualified:qualified.map(o=>o.id),quoted:quoted.map(o=>o.id),originated:originated.map(c=>c.id),calls:calls.map(a=>a.id),conversations:conversations.map(a=>a.id),visits:visits.map(a=>a.id),
  newAccounts:newWins.map(o=>o.id),renewals:renewal.map(o=>o.id),
  quoteCohort:{count:quoteCohort.length,won:quoteWon.length,lost:quoteLost.length,unresolved:quoteCohort.length-quoteWon.length-quoteLost.length,ids:quoteCohort.map(o=>o.id)},

@@ -33,6 +33,20 @@ export function recordedEstimate(o){
 export function financialMeaning(o){
  return {estimatedTotal:recordedEstimate(o),quotedAmount:moneyAmount(o?.quotedValue),quotationBasis:canonical(o?.priceBasis),bookedTotal:wonDeal(o)?moneyAmount(o?.bookedValue):null,expectedGp:moneyAmount(o?.grossProfit,{allowNegative:true}),realisedGp:wonDeal(o)?moneyAmount(o?.realisedGp,{allowNegative:true}):null};
 }
+// Sum only like-for-like monetary fields; values are pounds, summed in integer pennies.
+export function sumMoney(rows,read){
+ let pennies=0,known=0,unknown=0;
+ for(const r of rows){const n=read(r);if(n===null||n===undefined||!Number.isFinite(n)){unknown++;continue;}pennies+=Math.round(n*100);known++;}
+ return {value:known?pennies/100:null,known,unknown};
+}
+export const quotationBasis=o=>({"one-off":"One-off","per day":"Per day","daily":"Per day","per week":"Per week","weekly":"Per week","per month":"Per month","monthly":"Per month"})[canonical(o?.priceBasis)]||"";
+export const quotedAmount=o=>{const n=moneyAmount(o?.quotedValue);return n!==null&&(n>0||o?.quoteKnown===true)?n:null;};
+export const salesEstimate=o=>["new truck sale","used truck sale"].includes(canonical(o?.kind))&&quotationBasis(o)==="One-off"?knownEstimate(o):null;
+export function portfolioFinance(rows){
+ const groups=new Map(),unclassified=[];
+ for(const o of rows){const rate=quotedAmount(o),basis=quotationBasis(o);if(!basis){if(rate!==null)unclassified.push({id:o.id,amount:rate});continue;}if(!groups.has(basis))groups.set(basis,[]);groups.get(basis).push(o);}
+ return {estimatedTotal:sumMoney(rows,knownEstimate),truckSales:sumMoney(rows.filter(o=>["new truck sale","used truck sale"].includes(canonical(o.kind))),salesEstimate),quoteGroups:[...groups].map(([basis,items])=>({basis,...sumMoney(items,quotedAmount)})),unclassifiedQuotes:unclassified};
+}
 const name=c=>c?.name||c?.companyName||"Company";
 const text=v=>String(v??"").trim();
 export function validDate(v){if(typeof v!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;const d=new Date(v+"T00:00:00Z");return !Number.isNaN(d.valueOf())&&d.toISOString().slice(0,10)===v;}

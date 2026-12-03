@@ -1,6 +1,6 @@
 // Connected commercial memory: a derived, read-only index of canonical CRM records.
 // No additional persisted copies, embeddings, subscriptions or third-party search.
-import {closedTask,closedDeal,validSite,compatibleScope,knownEstimate,recordedEstimate,moneyAmount} from "./intelligence.js";
+import {closedTask,closedDeal,validSite,compatibleScope,knownEstimate,recordedEstimate,moneyAmount,quotedAmount,quotationBasis,financialMeaning} from "./intelligence.js";
 const clean=v=>typeof v==="string"?v.trim():typeof v==="number"&&Number.isFinite(v)?String(v):"";
 const norm=v=>clean(v).normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase();
 const words=v=>norm(v).match(/[\p{L}\p{N}]+/gu)||[];
@@ -37,7 +37,7 @@ export function memoryIndex(state){
    if(collection==="opportunities"){
     const value=closedDeal(r)?recordedEstimate(r):knownEstimate(r);
     if(value!==null&&(value>0||r.estimateKnown===true))fields.push({key:closedDeal(r)?"historical recorded value":"estimate",value:String(value)});
-    const quoted=recordedAmount(r.quotedValue);if(quoted!==null&&quoted>0)fields.push({key:"recorded quotation value",value:String(quoted)});
+    const quoted=quotedAmount(r);if(quoted!==null)fields.push({key:"recorded quotation amount ("+(quotationBasis(r)||"basis unconfirmed")+")",value:String(quoted)});const f=financialMeaning(r);if(f.bookedTotal!==null)fields.push({key:"confirmed booked total",value:String(f.bookedTotal)});if(f.realisedGp!==null)fields.push({key:"realised gross profit",value:String(f.realisedGp)});
     for(const key of ["capacityKg","liftMm","maxWidthMm","power","application","attachments"]){const v=clean(r.requirementSpec?.[key]);if(v)fields.push({key:"requirement."+key,value:v});}
    }
    const title=titleOf(r,collection),own=fields.map(f=>f.value).join(" "),context=[companyName,siteName,c.town,c.industry,c.sector].map(clean).join(" ");
