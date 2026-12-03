@@ -27,10 +27,13 @@ export function priorities(state,today){
  const push=(row)=>rows.push(row);
  // One recommendation per underlying action or deal; don't count it as another task.
  for(const [cid,ts] of tasks)for(const t of ts){if(!companies.has(cid))continue;const due=date(t.dueDate);if(due&&due<=today)push({id:"task:"+t.id,rank:0,companyId:cid,taskId:t.id,title:t.title||"Follow-up",reason:(due<today?"Overdue since ":"Due today · ")+due,when:due,value:null});}
- for(const o of state.opportunities){if(closedDeal(o)||!companies.has(o.companyId))continue;const stage=text(o.stage||o.status).toLowerCase(),age=days(o.quotedAt,today),linked=(tasks.get(o.companyId)||[]).filter(t=>t.opportunityId===o.id),scheduled=linked.some(t=>date(t.dueDate));if(scheduled)continue;
- if(["quoted","negotiation"].includes(stage)&&age!==null&&age>=14)push({id:"quote:"+o.id,rank:1,companyId:o.companyId,opportunityId:o.id,title:"Review quotation",reason:age+" days since recorded issue date; no dated linked action.",when:date(o.quotedAt),value:amount(o)});
- else if(["quoted","negotiation"].includes(stage)&&age===null)push({id:"quote-date:"+o.id,rank:3,companyId:o.companyId,opportunityId:o.id,title:"Confirm quotation issue date",reason:"No valid issue date recorded; quotation age cannot be determined.",when:"",value:amount(o)});
- else if(!scheduled&&!text(o.nextAction))push({id:"deal:"+o.id,rank:3,companyId:o.companyId,opportunityId:o.id,title:"Agree the next step",reason:(o.title||"Open opportunity")+" · no dated linked open action or recorded next step.",when:"",value:amount(o)});
+ for(const o of state.opportunities){
+  if(closedDeal(o)||!companies.has(o.companyId))continue;
+  const stage=text(o.stage||o.status).toLowerCase(),age=days(o.quotedAt,today),linked=(tasks.get(o.companyId)||[]).filter(t=>t.opportunityId===o.id),scheduled=linked.filter(t=>date(t.dueDate)).sort((a,b)=>a.dueDate.localeCompare(b.dueDate)),soon=scheduled.some(t=>days(today,date(t.dueDate))<=14);
+  const quoted=["quoted","negotiation"].includes(stage),base={companyId:o.companyId,opportunityId:o.id,siteId:o.siteId||"",value:amount(o)};
+  if(quoted&&(age===null||age<0))push({...base,id:"quote-date:"+o.id,rank:3,title:"Confirm quotation issue date",reason:age<0?"Recorded quotation issue date is in the future; verify it.":"No valid issue date recorded; quotation age cannot be determined.",when:""});
+  else if(quoted&&age>=14&&!soon)push({...base,id:"quote:"+o.id,rank:1,title:scheduled.length?"Review quotation follow-up timing":"Review quotation",reason:age+" days since recorded issue date; "+(scheduled.length?"next linked action is "+date(scheduled[0].dueDate)+". Review the timing, not a duplicate task.":"no dated linked action."),when:date(o.quotedAt),reviewTiming:scheduled.length>0,linkedTaskId:scheduled[0]?.id||""});
+  else if(!scheduled.length&&!text(o.nextAction))push({...base,id:"deal:"+o.id,rank:3,title:"Agree the next step",reason:(o.title||"Open opportunity")+" · no dated linked open action or recorded next step.",when:""});
  }
  for(const a of commercialAlerts(state,today)){
   if(!/^(contractEndDate|serviceDueDate|trainingReviewDate|dormant):/.test(a.id))continue;
@@ -38,10 +41,14 @@ export function priorities(state,today){
   const eq=equipmentId?state.equipment.find(e=>e.id===equipmentId&&e.companyId===a.companyId):null;
   if(!isDormant&&!eq)continue;
   if(isDormant&&(tasks.get(a.companyId)||[]).length)continue;
-  push({id:a.id,rank:a.priority<=1?1:4,companyId:a.companyId,equipmentId,siteId:eq?.siteId||"",title:a.title,reason:a.reason,when:a.date,value:null});
+  push({id:a.id,rank:a.priority<=1?1:4,companyId:a.companyId,equipmentId,siteId:eq?.siteId||"",title:a.title,reason:a.reason,when:a.date,value:null,evidenceDate:eq?a.date:""});
  }
- for(const c of state.companies){if((tasks.get(c.id)||[]).length)continue;const recent=(acts.get(c.id)||[]).filter(a=>a.type==="market-signal"&&publicUrl(a.sourceUrl)&&days(a.observedDate,today)!==null&&days(a.observedDate,today)>=0&&days(a.observedDate,today)<=30).sort((a,b)=>b.observedDate.localeCompare(a.observedDate))[0];if(recent)push({id:"signal:"+recent.id,rank:2,companyId:c.id,title:"Investigate "+recent.signalType,reason:text(recent.description).slice(0,180)+" · evidence recorded "+recent.observedDate,when:recent.observedDate,value:null});else if(!text(c.recordType||c.type).toLowerCase().includes("customer")&&!(opps.get(c.id)||[]).length)push({id:"prospect:"+c.id,rank:5,companyId:c.id,title:"Qualify prospect",reason:"No open company task or opportunity; confirm need before quoting.",when:date(c.createdAt),value:null});}
- const seen=new Set();return rows.sort((a,b)=>a.rank-b.rank||(a.when||"9999").localeCompare(b.when||"9999")||(b.value??-1)-(a.value??-1)||a.id.localeCompare(b.id)).filter(r=>{const key=r.taskId?"task:"+r.taskId:r.opportunityId?"opp:"+r.opportunityId:r.equipmentId?r.id:r.companyId?"account:"+r.companyId:r.id;if(seen.has(key))return false;seen.add(key);return true;}).map(r=>({...r,companyName:name(companies.get(r.companyId))}));
+ for(const c of state.companies){
+  const recent=(acts.get(c.id)||[]).filter(a=>a.type==="market-signal"&&a.signalType&&publicUrl(a.sourceUrl)&&days(a.observedDate,today)!==null&&days(a.observedDate,today)>=0&&days(a.observedDate,today)<=30);
+  for(const a of recent)push({id:"signal:"+a.id,rank:2,companyId:c.id,sourceActivityId:a.id,siteId:a.siteId||"",title:"Investigate "+a.signalType,reason:text(a.description).slice(0,180)+" · evidence recorded "+a.observedDate,when:a.observedDate,value:null});
+  if(!recent.length&&!(tasks.get(c.id)||[]).length&&!text(c.recordType||c.type||c.status).toLowerCase().includes("customer")&&!(opps.get(c.id)||[]).length)push({id:"prospect:"+c.id,rank:5,companyId:c.id,title:"Qualify prospect",reason:"No open company task or opportunity; confirm need before quoting.",when:date(c.createdAt),value:null});
+ }
+ const seen=new Set();return rows.sort((a,b)=>a.rank-b.rank||(a.when||"9999").localeCompare(b.when||"9999")||(b.value??-1)-(a.value??-1)||a.id.localeCompare(b.id)).filter(r=>{const key=r.taskId?"task:"+r.taskId:r.opportunityId?"opp:"+r.opportunityId:(r.equipmentId||r.sourceActivityId)?r.id:r.companyId?"account:"+r.companyId:r.id;if(seen.has(key))return false;seen.add(key);return true;}).map(r=>({...r,companyName:name(companies.get(r.companyId))}));
 }
 export function brief(state,cid,today){
  const c=state.companies.find(x=>x.id===cid);if(!c)return null;
