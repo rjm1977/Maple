@@ -23,13 +23,13 @@ export function validIntent(raw){
  if(raw.type!=="search"){for(const k of ["company","location"]){if(k==="location"&&raw.type==="dormant")continue;allowed.add(k);if(Object.hasOwn(raw,k)){if(!validText(raw[k]))return null;p[k]=raw[k];}}}
  if(["quotes","pipeline"].includes(raw.type)){allowed.add("threshold");if(Object.hasOwn(raw,"threshold")){const v=raw.threshold;if(!v||!["gt","gte","lt","lte"].includes(v.op)||typeof v.amount!=="number"||moneyAmount(v.amount)===null||v.amount>1e9||Object.keys(v).some(k=>!["op","amount"].includes(k)))return null;p.threshold={op:v.op,amount:v.amount};}}
  if(raw.type==="quotes"){allowed.add("needsChasing");if(Object.hasOwn(raw,"needsChasing")){if(raw.needsChasing!==true)return null;p.needsChasing=true;}}
- if(dateTypes.has(raw.type)||raw.type==="quotes"){allowed.add("dateWindow");if(Object.hasOwn(raw,"dateWindow")){const w=raw.dateWindow;if(!w||typeof w!=="object"||Array.isArray(w)||!["overdue","today","thisMonth","nextMonth","nextDays"].includes(w.kind))return null;if(raw.type==="quotes"&&w.kind==="overdue")return null;if(Object.keys(w).some(k=>!["kind","days"].includes(k)))return null;if(w.kind==="nextDays"){if(!Number.isInteger(w.days)||w.days<1||w.days>366)return null;p.dateWindow={kind:w.kind,days:w.days};}else{if(Object.hasOwn(w,"days"))return null;p.dateWindow={kind:w.kind};}}}
+ if(dateTypes.has(raw.type)||raw.type==="quotes"){allowed.add("dateWindow");if(Object.hasOwn(raw,"dateWindow")){const w=raw.dateWindow;if(!w||typeof w!=="object"||Array.isArray(w)||!["overdue","today","thisMonth","nextMonth","nextDays"].includes(w.kind))return null;if(raw.type==="quotes"&&!["today","thisMonth"].includes(w.kind))return null;if(Object.keys(w).some(k=>!["kind","days"].includes(k)))return null;if(w.kind==="nextDays"){if(!Number.isInteger(w.days)||w.days<1||w.days>366)return null;p.dateWindow={kind:w.kind,days:w.days};}else{if(Object.hasOwn(w,"days"))return null;p.dateWindow={kind:w.kind};}}}
  return Object.keys(raw).every(k=>allowed.has(k))?p:null;
 }
 // Exact supported report phrases, then a limited set of independently validated suffixes.
 const bases=[
  ["today",/^(?:what should i do today|what should i do|show (?:my )?(?:today(?:'s)? (?:tasks|commitments|priorities)|today and overdue commitments)|which (?:tasks|commitments) are due today)(?=$|\s)/i],
- ["quotes",/^(?:(?:which|what) (?:quotations|quotes) are (?:outstanding|open|unanswered)|(?:which|show|list) (?:my |the )?(?:outstanding|open) (?:quotations|quotes)|show (?:my )?(?:quotations|quotes) needing follow-up)(?=$|\s)/i],
+ ["quotes",/^(?:(?:which|what) (?:quotations|quotes) are (?:outstanding|open|unanswered)|(?:which|show|list) (?:my |the )?(?:outstanding|open) (?:quotations|quotes))(?=$|\s)/i],
  ["pipeline",/^(?:what is (?:my |the )?(?:open |current )?pipeline worth|(?:show|list) (?:my |the )?open pipeline|what is (?:my |the )?open pipeline value)(?=$|\s)/i],
  ["renewals",/^(?:which (?:contracts are approaching renewal|renewals are approaching|renewals are due|renewals are|renewals)|(?:show|list) (?:my |the )?(?:contract )?renewals)(?=$|\s)/i],
  ["service",/^(?:which customers (?:need service review|have servicing due|have service due|need servicing)|(?:show|list) (?:my |the )?(?:service reviews|servicing due|service due))(?=$|\s)/i],
@@ -46,6 +46,7 @@ export function parseIntent(question){
  let p=null;
  const target=s.match(new RegExp("^(?:which opportunities could generate|where could i generate|show opportunities for a target of) (?:another )?("+amountPattern+") in (?:forklift |truck )?sales(?=$|\\s)","i"));
  if(target){const n=amount(target[1]);if(n===null||n<=0)return null;p={type:"target",target:n};s=s.slice(target[0].length).trim();}
+ if(!p){const follow=s.match(/^(?:show|list) (?:my )?(?:quotations|quotes) needing follow-up(?=$|\s)/i);if(follow){p={type:"quotes",needsChasing:true};s=s.slice(follow[0].length).trim();}}
  if(!p){for(const [type,re] of bases){const hit=s.match(re);if(hit){p={type};s=s.slice(hit[0].length).trim();break;}}}
  if(!p)return null;
  // Every remaining character must belong to a supported, non-duplicated restriction.
