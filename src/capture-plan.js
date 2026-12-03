@@ -21,7 +21,7 @@ function evidenceContext(source,evidence){
   const end=start+needle.length;
   if((start===0||! /[\p{L}\p{N}]/u.test(normalized[start-1]))&&(end===normalized.length||! /[\p{L}\p{N}]/u.test(normalized[end]))){
    const left=normalized.slice(0,start).split(/[.!?;]\s+|[!?;]\s*/).pop();
-   const right=normalized.slice(end).split(/[.!?;]\s+|[!?;]\s*/)[0];
+   const right=/[.!?;]$/.test(needle)&&(/^\s/.test(normalized.slice(end))||end===normalized.length)?"":normalized.slice(end).split(/[.!?;]\s+|[!?;]\s*/)[0];
    contexts.push(left+needle+right);
   }
   start=end;
