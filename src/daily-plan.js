@@ -16,7 +16,7 @@ export function dailyPlan(state,today,loop){
  const open=state.tasks.filter(t=>!closedTask(t)), seen=new Set();
  const push=(group,r)=>{if(seen.has(r.key))return;seen.add(r.key);result[group].push(r);};
  for(const t of open){
-  const due=date(t.dueDate),delta=due?days(today,due):null,kind=clean(t.eventType||t.type).toLowerCase(),visit=field.has(kind),appointment=Boolean(t.calendarEvent||visit);
+  const due=date(t.dueDate),delta=due?days(today,due):null,kind=clean(t.eventType||t.category||t.type).toLowerCase(),visit=field.has(kind),appointment=Boolean(t.calendarEvent||visit);
   const deal=deals.get(t.opportunityId),linked=deal?.companyId===t.companyId&&(!t.siteId||!deal.siteId||t.siteId===deal.siteId)?deal:null;
   const hints=loop.commitmentHints[t.id]||[];
   const status=delta===null?"No date":delta<0?"Overdue":delta===0?"Due today":"Upcoming";
@@ -32,7 +32,7 @@ export function dailyPlan(state,today,loop){
    const deal=deals.get(r.opportunityId),eq=state.equipment.find(e=>e.id===r.equipmentId&&e.companyId===r.companyId),act=state.activities.find(a=>a.id===r.sourceActivityId&&a.companyId===r.companyId),sid=r.siteId||deal?.siteId||eq?.siteId||act?.siteId||"";
    const rank=Number.isFinite(r.rank)?r.rank:90;
    result.counts.signals++;
-   push("next",{...r,key:"signal:"+r.id,kind:"signal",signalId:r.id,siteId:sid,...context(r.companyId,sid),rank,priority:2,status:"Suggested",date:date(r.when),value:amount(deal),hints:[]});
+   push("next",{...r,key:"signal:"+r.id,kind:"signal",signalId:r.id,siteId:sid,...context(r.companyId,sid),rank,priority:2,status:"Suggested",date:date(r.when),opportunityId:deal?.companyId===r.companyId?r.opportunityId:"",value:deal?.companyId===r.companyId?amount(deal):null,hints:[]});
   }
  }
  for(const a of state.activities){
