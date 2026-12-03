@@ -956,6 +956,9 @@ async function saveSimple(k){
   state.contacts.unshift({id:id(),companyId:cid,companyName:name(c),name:v("name"),jobTitle:v("jobTitle"),email:v("email"),phone:v("phone"),isPrimary:primary,createdAt:now,updatedAt:now});
   if(await save()){close();render();toast("Contact added to "+name(c)+".");}else{state.contacts=before;toast("Contact was not saved. Original contacts restored.");}return;
  }
+ // Track this form's inserted rows so failed saves cannot be retried as duplicates.
+ const collections={customer:["companies","contacts"],opportunity:["opportunities"],task:["tasks"],site:["sites"],equipment:["equipment"]}[k]||[];
+ const previousHeads=new Map(collections.map(key=>[key,state[key][0]]));
  if(k==="customer"){
   if(!v("name"))return toast("Please enter a company name.");if(v("email")&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v("email")))return toast("Please check the contact email address.");
   const companyKey=s=>String(s||"").toLowerCase().replace(/\b(limited|ltd|plc|llp)\b/g,"").replace(/[^a-z0-9]/g,"");if(state.companies.some(x=>companyKey(name(x))===companyKey(v("name"))))return toast("A company with that name already exists. Open its existing CRM record instead of creating a duplicate.");
@@ -971,7 +974,11 @@ async function saveSimple(k){
  if(k==="task"){if(!v("title"))return toast("Please enter a task description.");state.tasks.unshift({id:id(),title:v("title"),companyId:cid,companyName:c?name(c):"",dueDate:v("dueDate"),status:"open",createdAt:now});}
  if(k==="site"){if(!c)return toast("Choose the company for this site.");if(!v("name"))return toast("Please enter a site name.");state.sites.unshift({id:id(),name:v("name"),companyId:cid,companyName:c?name(c):"",address:v("address"),postcode:v("postcode"),createdAt:now});}
  if(k==="equipment"){if(!v("model"))return toast("Please enter a model or description.");if(!c)return toast("Choose the company for this machine.");state.equipment.unshift({id:id(),make:v("make"),model:v("model"),serial:v("serial"),contractEndDate:v("contractEndDate"),serviceDueDate:v("serviceDueDate"),trainingReviewDate:v("trainingReviewDate"),companyId:cid,companyName:name(c),siteId:siteFor(state.sites,cid,coverageSelection(cid).site)?.id||"",createdAt:now});}
- const saved=await save();if(saved){close();render();toast("Record saved to cloud.");}else toast("Record save not confirmed. Your form is retained; check the cloud status before retrying.");
+ const inserted=collections.filter(key=>state[key][0]!==previousHeads.get(key)).map(key=>[key,state[key][0]]);
+ const saved=await save();
+ if(saved){close();render();toast("Record saved to cloud.");}
+ else{for(const [key,row] of inserted)state[key]=state[key].filter(item=>item!==row);}
+
 }
 function printDraftQuotation(oppId){
  const o=state.opportunities.find(x=>x.id===oppId),c=o&&company(o.companyId);if(!o||!c)return toast("Link this opportunity to a company before drafting a quotation.");

@@ -4,6 +4,8 @@ import { get, head, put, BlobNotFoundError, BlobPreconditionFailedError } from "
 
 export const integratedPreviewPath = "fsi-connected-memory-v1/fictional-crm.json";
 const COLLECTIONS = ["companies", "contacts", "sites", "equipment", "opportunities", "tasks", "activities"];
+const MAX_RECORDS = 1000;
+const recordCount = state => COLLECTIONS.reduce((count, key) => count + state[key].length, 0);
 const EMPTY = {
   schemaVersion: 6, companies: [], contacts: [], sites: [], equipment: [],
   opportunities: [], tasks: [], activities: [],
@@ -135,6 +137,11 @@ export function createHandler(storage = { get, head, put }, pathname = integrate
       const current = await read();
       if (current.exists ? !sameTag(body.version, current.version) : body.version !== null) {
         return respond(res, 409, { error: "The CRM has changed since it was loaded. Reload before saving again." });
+      }
+      // Permit edits and reductions in older oversized workspaces without discarding their records.
+      const previousCount = current.exists ? recordCount(current.state) : 0;
+      if (recordCount(next) > Math.max(MAX_RECORDS, previousCount)) {
+        return respond(res, 400, { error: "CRM limit: 1,000 total records. This save would exceed the limit. No changes were saved." });
       }
       try { validateFinancialChanges(next,current.state); } catch(e){return respond(res,400,{error:"Invalid financial change: "+e.message+". No records were changed."});}
       const options = {

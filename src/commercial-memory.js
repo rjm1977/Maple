@@ -48,11 +48,12 @@ export function memoryIndex(state){
  return rows;
 }
 export function searchMemory(state,query,options={}){
- const q=clean(query),terms=[...new Set(words(q).filter(w=>!STOP.has(w)))];
+ const q=clean(query);
  if(q.length>160)return {query:q.slice(0,160),scanned:0,total:0,results:[],error:"Search must be at most 160 characters."};
+ const terms=[...new Set(words(q).filter(w=>!STOP.has(w)))];
+ if(!terms.length)return {query:q,scanned:0,total:0,results:[]};
  const index=memoryIndex(state);
  const scope=index.filter(r=>(!options.companyId||r.companyId===options.companyId)&&(!options.siteId||r.siteId===options.siteId)&&(!options.collection||r.collection===options.collection)&&(!options.openOnly||!r.closed));
- if(!terms.length)return {query:q,scanned:scope.length,total:0,results:[]};
  const matching=scope.flatMap(r=>{
   // All non-stop words must be present on the record or its own linked company/depot.
   if(!terms.every(t=>r.allWords.has(t)))return [];

@@ -22,3 +22,37 @@ const req=async(handler,method,body)=>{let result;await handler({method,body},{s
 test("state round trip across handlers retains linked source records and rejects stale write",async()=>{const storage=fakeStorage(),a=createHandler(storage,"test"),initial=await req(a,"GET");assert.equal(initial.body.exists,false);const saved=await req(a,"PUT",{state:fresh(),version:null});assert.equal(saved.status,200);const b=createHandler(storage,"test"),loaded=await req(b,"GET");assert.deepEqual(loaded.body.state.companies,fresh().companies);assert.equal(searchMemory(loaded.body.state,"battery charging").total,1);const stale=await req(b,"PUT",{state:fresh(),version:null});assert.equal(stale.status,409);assert.equal(storage.puts,1);});
 test("invalid relationship never reaches cloud write",async()=>{const storage=fakeStorage(),handler=createHandler(storage,"test"),s=fresh();s.tasks[0].siteId="t";assert.equal((await req(handler,"PUT",{state:s,version:null})).status,400);assert.equal(storage.puts,0);});
 test("corrupt existing snapshot fails closed, not a misleading empty workspace",async()=>{const storage=fakeStorage(),s=fresh();s.equipment[0].siteId="t";storage.corrupt(JSON.stringify(s));const handler=createHandler(storage,"test");assert.equal((await req(handler,"GET")).status,500);assert.equal(storage.puts,0);});
+test("blank, stop-word and overlong queries bypass the index",()=>{
+ const unreadable=new Proxy({}, {get(){throw Error("unexpected record scan")}});
+ for(const q of ["", "  ", "the and", "x".repeat(161)]){
+  const result=searchMemory(unreadable,q);
+  assert.equal(result.scanned,0);
+  assert.deepEqual(result.results,[]);
+ }
+});
+test("capacity applies atomically to mixed collections and preserves oversized legacy records",async()=>{
+ const storage=fakeStorage(), handler=createHandler(storage,"capacity"), state=fresh();
+ const collections=["companies","contacts","sites","equipment","opportunities","tasks","activities"];
+ const initial=collections.reduce((sum,key)=>sum+state[key].length,0);
+ for(let i=initial;i<999;i++)state.activities.push({id:"fill-"+i,companyId:"a"});
+ const save=version=>req(handler,"PUT",{state,version});
+ let response=await save(null);
+ assert.equal(response.status,200);
+ state.tasks.push({id:"last",companyId:"a"});
+ response=await save(response.body.version);
+ assert.equal(response.status,200);
+ state.contacts.push({id:"extra",companyId:"a"});
+ assert.equal((await save(response.body.version)).status,400);
+ assert.equal(storage.puts,2);
+ storage.corrupt(JSON.stringify(state));
+ response=await req(handler,"GET");
+ assert.equal(response.status,200);
+ state.contacts.at(-1).name="Editable legacy contact";
+ response=await save(response.body.version);
+ assert.equal(response.status,200);
+ state.activities.push({id:"growth",companyId:"a"});
+ assert.equal((await save(response.body.version)).status,400);
+ state.activities.pop();
+ state.contacts.pop();
+ assert.equal((await save(response.body.version)).status,200);
+});
