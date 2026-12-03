@@ -1,0 +1,74 @@
+// Storage-independent CRM snapshot contract; used by the current Blob adapter and future database adapters.
+import {moneyAmount,decimalNumber,wonDeal} from "../intelligence.js";
+export const COLLECTIONS = ["companies", "contacts", "sites", "equipment", "opportunities", "tasks", "activities"];
+export const MAX_RECORDS = 1000;
+export const recordCount = state => COLLECTIONS.reduce((count, key) => count + state[key].length, 0);
+export const EMPTY = {
+  schemaVersion: 6, companies: [], contacts: [], sites: [], equipment: [],
+  opportunities: [], tasks: [], activities: [],
+  settings: { territory: "South Wales, West Wales, South Gloucestershire, Bristol and Herefordshire" }
+};
+export const object = x => !!x && typeof x === "object" && !Array.isArray(x);
+export function normalise(source) {
+  if (!object(source)) throw new Error("Invalid stored CRM state");
+  const state = { ...EMPTY, ...source, schemaVersion: 6 };
+  for (const key of COLLECTIONS) {
+    if (!Array.isArray(source[key]) || !source[key].every(object)) throw new Error("Invalid CRM collection: " + key);
+    state[key] = source[key];
+  }
+  state.settings = { ...EMPTY.settings, ...(object(source.settings) ? source.settings : {}) };
+  return state;
+}
+// Reject corrupt snapshots before any cloud write. Existing stored records are never silently deleted.
+export function validateStateIntegrity(state) {
+  const companyIds = new Set(state.companies.map(x => x.id));
+  const mustLink = new Set(["contacts","sites","equipment","opportunities"]);
+  const primary = new Set();
+  const sites=new Map(state.sites.map(r=>[r.id,r])),deals=new Map(state.opportunities.map(r=>[r.id,r]));
+  for (const key of COLLECTIONS) {
+    const ids = new Set();
+    for (const row of state[key]) {
+      if (typeof row.id !== "string" || !row.id.trim() || ids.has(row.id)) throw new Error("Missing or duplicate ID in " + key);
+      ids.add(row.id);
+      if (key !== "companies") {
+        const linked = row.companyId !== undefined && row.companyId !== null && row.companyId !== "";
+        if ((linked || mustLink.has(key)) && !companyIds.has(row.companyId)) throw new Error("Missing company link in " + key);
+      }
+      if(key!=="companies"&&key!=="sites"&&row.siteId){
+        if(!sites.has(row.siteId)||!row.companyId||sites.get(row.siteId).companyId!==row.companyId)throw new Error("Invalid depot link in "+key);
+      }
+      if((key==="tasks"||key==="activities")&&row.opportunityId){
+        const deal=deals.get(row.opportunityId);
+        if(!deal||deal.companyId!==row.companyId||(row.siteId&&deal.siteId&&row.siteId!==deal.siteId))throw new Error("Invalid opportunity link in "+key);
+      }
+      if (key === "contacts" && row.isPrimary) {
+        if (primary.has(row.companyId)) throw new Error("Multiple primary contacts for one company");
+        primary.add(row.companyId);
+      }
+      if (key === "opportunities") {
+        for (const field of ["value","quotedValue","grossProfit","probability","quantity","quoteValidity"]) {
+          const v = row[field];
+          if (v == null || v === "") continue;
+          if ((typeof v !== "number" && typeof v !== "string") || !Number.isFinite(Number(v)) || (field!=="grossProfit"&&Number(v) < 0)) throw new Error("Invalid opportunity " + field);
+          if (field === "probability" && Number(v) > 100) throw new Error("Invalid opportunity probability");
+          if (["quantity","quoteValidity"].includes(field) && !Number.isInteger(Number(v))) throw new Error("Invalid opportunity " + field);
+        }
+      }
+    }
+  }
+}
+// Keep legacy values readable and permit unrelated saves, but never introduce new malformed amounts.
+export function validateFinancialChanges(next,current){
+ const old=new Map(current.opportunities.map(o=>[o.id,o]));
+ for(const o of next.opportunities){
+  const before=old.get(o.id);
+  for(const field of ["value","quotedValue","grossProfit","bookedValue","realisedGp","probability","quantity","quoteValidity"]){
+   const v=o[field];if(v==null||v==="")continue;
+   if(before&&Object.is(v,before[field]))continue;
+   const monetary=["value","quotedValue","grossProfit","bookedValue","realisedGp"].includes(field);
+   const n=monetary?moneyAmount(v,{allowNegative:["grossProfit","realisedGp"].includes(field)}):decimalNumber(v);
+   if(n===null||(!monetary&&n<0)||field==="probability"&&n>100||["quantity","quoteValidity"].includes(field)&&!Number.isInteger(n))throw Error("Invalid opportunity "+field);
+  }
+  if((o.bookedValue!=null&&o.bookedValue!==""||o.realisedGp!=null&&o.realisedGp!=="")&&!wonDeal(o)&&( !before||before.stage!==o.stage||before.status!==o.status||before.bookedValue!==o.bookedValue||before.realisedGp!==o.realisedGp))throw Error("Booked value and realised GP require a confirmed won opportunity");
+ }
+}
