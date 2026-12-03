@@ -5,9 +5,32 @@ const norm=v=>clean(v).toLowerCase().replace(/\s+/g," ");
 const collections={opportunity:"opportunities",equipment:"equipment",task:"tasks"};
 export const captureSource=a=>clean(a?.notes||a?.description||a?.body).slice(0,2400);
 function keyOf(kind,evidence,title){
- const input=[kind,norm(evidence),norm(title)].join("|");
+ const input=[kind,norm(evidence)].join("|");
  let h=2166136261;for(let i=0;i<input.length;i++){h^=input.charCodeAt(i);h=Math.imul(h,16777619);}
  return kind+"-"+(h>>>0).toString(36);
+}
+// Conservative checks: reject rather than infer uncertain commercial commitments.
+const stopWords=new Set(["a","an","the","to","for","of","on","in","at","and","with","customer","client","please"]);
+const tokens=v=>norm(v).match(/[\p{L}\p{N}]+/gu)||[];
+const negative=/\b(?:no|not|never|without|none|neither|declin(?:e|ed|es)|cancel(?:led|ed|s)?|reject(?:ed|s)?|don['’]t|doesn['’]t|didn['’]t|won['’]t|cannot|can['’]t|isn['’]t|aren['’]t|wasn['’]t|weren['’]t|ruled out|no longer)\b/i;
+const uncertain=/\b(?:maybe|perhaps|might|possibly|hypothetical|example only|not sure|unconfirmed|if needed|if required|if we|if they)\b/i;
+function evidenceContext(source,evidence){
+ const normalized=norm(source),needle=norm(evidence),contexts=[];
+ let start=0;
+ while((start=normalized.indexOf(needle,start))>=0){
+  const end=start+needle.length;
+  if((start===0||! /[\p{L}\p{N}]/u.test(normalized[start-1]))&&(end===normalized.length||! /[\p{L}\p{N}]/u.test(normalized[end]))){
+   const left=normalized.slice(0,start).split(/(?<!\d)[.!?;]\s+|[!?;]\s*/).pop();
+   const right=normalized.slice(end).split(/(?<!\d)[.!?;]\s+|[!?;]\s*/)[0];
+   contexts.push(left+needle+right);
+  }
+  start=end;
+ }
+ return contexts;
+}
+function groundedTitle(title,evidence){
+ const supported=new Set(tokens(evidence));
+ return tokens(title).every(t=>supported.has(t)||stopWords.has(t));
 }
 export function captureProposals(raw,activity){
  const source=captureSource(activity),out=[],seen=new Set(),counts={};
@@ -16,6 +39,8 @@ export function captureProposals(raw,activity){
   if(!p||!Object.hasOwn(collections,p.kind)||out.length>=8||(counts[p.kind]||0)>=3)continue;
   const title=clean(p.title),evidence=clean(p.evidence);
   if(!title||title.length>180||evidence.length<5||evidence.length>400||!norm(source).includes(norm(evidence)))continue;
+  const contexts=evidenceContext(source,evidence);
+  if(!contexts.length||contexts.some(v=>negative.test(v)||uncertain.test(v))||!groundedTitle(title,evidence))continue;
   const signature=p.kind+"|"+norm(title);
   if(seen.has(signature))continue;
   const key=keyOf(p.kind,evidence,title);
@@ -26,16 +51,17 @@ export function captureProposals(raw,activity){
  return out;
 }
 export const captureId=(activityId,key)=>String(activityId)+"-capture-"+key;
-export function captureMatch(state,activity,p,title=p.title){
+export function captureMatch(state,activity,p,title=p.title,scope={}){
  const rows=state[collections[p.kind]]||[];
  return rows.find(r=>r.companyId===activity.companyId&&
   (r.id===captureId(activity.id,p.key)||
    (!(activity.siteId&&r.siteId&&activity.siteId!==r.siteId)&&
     (p.kind==="equipment"||p.kind==="task"&&!closedTask(r)||p.kind==="opportunity"&&!closedDeal(r))&&
-    norm(p.kind==="equipment"?[r.make||r.brand,r.model||r.name].filter(Boolean).join(" "):r.title||r.name)===norm(title))));
+    norm(p.kind==="equipment"?[r.make||r.brand,r.model||r.name].filter(Boolean).join(" "):r.title||r.name)===norm(title)&&
+    (p.kind!=="task"||((r.opportunityId||"")===(scope.opportunityId||"")&&(!scope.dueDate||r.dueDate===scope.dueDate))))));
 }
 export function captureDeals(state,activity){
- return state.opportunities.filter(o=>o.companyId===activity.companyId&&!closedDeal(o)&&(!activity.siteId||!o.siteId||activity.siteId===o.siteId));
+ return state.opportunities.filter(o=>o.companyId===activity.companyId&&!closedDeal(o)&&(!activity.siteId||!o.siteId||activity.siteId===o.siteId)&&(!o.siteId||state.sites.some(s=>s.id===o.siteId&&s.companyId===activity.companyId)));
 }
 export function planCapture(state,activityId,raw,choices,now){
  const a=state.activities.find(x=>x.id===activityId),c=a&&state.companies.find(x=>x.id===a.companyId);
@@ -48,8 +74,8 @@ export function planCapture(state,activityId,raw,choices,now){
   if(!p||selected.has(p.key)||!title||title.length>180)throw Error("Review each selected proposal.");
   if(p.kind==="task"&&!validDate(choice.dueDate))throw Error("Confirm every follow-up date.");
   const signature=p.kind+"|"+norm(title);
-  if(seen.has(signature)||captureMatch(state,a,p,title))throw Error("A matching record already exists. Deselect it and review the existing record.");
-  if(p.kind==="task"&&state.tasks.some(t=>t.companyId===c.id&&t.sourceActivityId===a.id&&!closedTask(t))&&!choice.confirmSeparate)throw Error("Confirm that this follow-up is separate from the existing action.");
+  if(seen.has(signature)|| (p.kind!=="task"&&captureMatch(state,a,p,title)))throw Error("A matching record already exists. Deselect it and review the existing record.");
+  if(p.kind==="task"&&state.tasks.some(t=>t.companyId===c.id&&t.sourceActivityId===a.id&&!t.aiCaptureKind&&!closedTask(t))&&!choice.confirmSeparate)throw Error("Confirm that this follow-up is separate from the existing action.");
   seen.add(signature);selected.set(p.key,{p,title,dueDate:choice.dueDate||"",link:clean(choice.link)});
  }
  const deals=captureDeals(state,a);
@@ -64,11 +90,15 @@ export function planCapture(state,activityId,raw,choices,now){
     if(!target||target.p.kind!=="opportunity")throw Error("Select the new opportunity before linking its follow-up.");
     opportunityId=captureId(a.id,target.p.key);
    }else if(link){
-    if(!deals.some(o=>o.id===link))throw Error("Follow-up must link to an open opportunity at this company and depot.");
-    opportunityId=link;
+    const deal=deals.find(o=>o.id===link);
+    if(!deal)throw Error("Follow-up must link to an open opportunity at this company and depot.");
+    opportunityId=link;if(!entry.siteId)entry.siteId=deal.siteId||"";
    }
+   if(captureMatch(state,{...a,siteId:entry.siteId},p,title,{opportunityId,dueDate}))throw Error("A matching record already exists. Deselect it and review the existing record.");
    records.push({collection:"tasks",record:{...entry,title,dueDate,status:"open",type:"follow-up",opportunityId}});
   }
  }
- return {records,activityPatch:{aiReviewedAt:now,aiApprovedIds:records.map(x=>x.record.id)}};
+ const approvedIds=[...new Set([...(Array.isArray(a.aiApprovedIds)?a.aiApprovedIds:[]),...records.map(x=>x.record.id)])];
+ const remaining=proposals.filter(p=>!selected.has(p.key)&&!approvedIds.includes(captureId(a.id,p.key))&&!captureMatch(state,a,p));
+ return {records,activityPatch:{aiReviewedAt:remaining.length?"":now,aiApprovedIds:approvedIds,aiPendingProposals:remaining,aiCaptureSource:captureSource(a)}};
 }
