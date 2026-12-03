@@ -2,15 +2,15 @@
 // The optional model chooses a supported report; it never computes financial figures or invents record IDs.
 import {dailyPlan} from "./daily-plan.js";
 import {memoryIndex,searchMemory} from "./commercial-memory.js";
-import {closedDeal,closedTask,knownEstimate,validDate,compatibleScope,validSite} from "./intelligence.js";
+import {closedDeal,closedTask,knownEstimate,validDate,compatibleScope,validSite,activeEquipment,historyDate,validRecordScope,isCustomerInteraction} from "./intelligence.js";
 export const reportTypes=["today","quotes","pipeline","target","renewals","service","training","dormant","stock","search"];
 const clean=v=>typeof v==="string"?v.trim():"";
 const lower=v=>clean(v).toLowerCase();
 const days=(a,b)=>validDate(a)&&validDate(b)?Math.round((Date.parse(b)-Date.parse(a))/86400000):null;
 const currency=n=>new Intl.NumberFormat("en-GB",{style:"currency",currency:"GBP",maximumFractionDigits:2}).format(n);
 const validDeal=(s,o)=>s.companies.some(c=>c.id===o.companyId)&&validSite(s,o.companyId,o.siteId);
-const closed=o=>closedDeal(o)||["cancelled","canceled"].includes(lower(o.stage||o.status));
-const amount=o=>{const v=knownEstimate(o);return v!==null&&v<=1e12?v:null;};
+const closed=closedDeal;
+const amount=knownEstimate;
 const basis=o=>lower(o.priceBasis)==="one-off"?"One-off":lower(o.priceBasis)||"Unspecified basis";
 export function unsupportedQuestion(question){
  const s=lower(question);
@@ -81,16 +81,16 @@ export function businessReport(state,raw,today){
   const daily=dailyPlan(state,today),rows=plan.type==="today"?daily.now:[...daily.next.filter(r=>r.signalId?.startsWith("stock:")),...[...daily.now,...daily.later].flatMap(t=>(t.hints||[]).filter(h=>h.id?.startsWith("stock:")).map(h=>({...h,signalId:h.id})))];
   result.rows=unique(rows.map(r=>r.kind==="task"?make("tasks:"+r.taskId,r.reason):r.opportunityId?make("opportunities:"+r.opportunityId,r.reason):null));
   result.heading=plan.type==="today"?"Today and overdue commitments":"Saved stock focus";result.total=result.rows.length;result.summary=result.total+" linked commercial "+(plan.type==="today"?"commitments":"stock-fit recommendations")+".";
-  result.notes.push(plan.type==="today"?"Personal unlinked commitments remain in My Work.":"Screening only, not technical approval. Matches linked to an existing task may appear as task evidence in My Work.");
+  if(plan.type==="today"){const excluded=daily.now.length-result.rows.length;result.notes.push(excluded+" other commitments (personal or requiring relationship review) remain in My Work.");}else result.notes.push("Screening only, not technical approval. Matches linked to an existing task may appear as task evidence in My Work.");
  }else if(["renewals","service","training"].includes(plan.type)){
   const [field,window]=({renewals:["contractEndDate",90],service:["serviceDueDate",30],training:["trainingReviewDate",30]})[plan.type];
-  result.rows=state.equipment.filter(e=>companyMap.has(e.companyId)&&validSite(state,e.companyId,e.siteId)&&!["disposed","sold","retired","scrapped"].includes(lower(e.status))).flatMap(e=>{
+  result.rows=state.equipment.filter(e=>companyMap.has(e.companyId)&&validRecordScope(state,e)&&activeEquipment(e)).flatMap(e=>{
    const delta=days(today,e[field]);if(delta===null||delta>window)return [];
    return [make("equipment:"+e.id,"Recorded "+field+": "+e[field]+(delta<0?" · overdue":" · "+delta+" days away"),{date:e[field]})];
   }).filter(Boolean).sort((a,b)=>a.date.localeCompare(b.date)||a.key.localeCompare(b.key));
   result.heading=({renewals:"Contract renewals",service:"Service reviews",training:"Training reviews"})[plan.type];result.total=result.rows.length;result.summary=result.total+" recorded equipment dates overdue or within "+window+" days.";result.notes.push("Missing dates cannot be inferred. These are review prompts, not confirmed demand or completed bookings.");
  }else if(plan.type==="dormant"){
-  const latest=new Map();for(const a of state.activities){if(!["call","email","meeting","site-visit","note"].includes(a.type))continue;const d=clean(a.createdAt).slice(0,10);if(validDate(d)&&d<=today&&d>(latest.get(a.companyId)||""))latest.set(a.companyId,d);}
+  const latest=new Map();for(const a of state.activities){if(!isCustomerInteraction(a)||!validRecordScope(state,a))continue;const d=historyDate(a.createdAt);if(validDate(d)&&d<=today&&d>(latest.get(a.companyId)||""))latest.set(a.companyId,d);}
   result.rows=state.companies.filter(c=>lower(c.recordType||c.type)==="customer").flatMap(c=>{const d=latest.get(c.id),age=days(d,today);return age===null||age>=90?[make("companies:"+c.id,age===null?"No dated interaction recorded":age+" days since recorded interaction",{date:d||""})]:[];}).filter(Boolean).sort((a,b)=>a.date.localeCompare(b.date)||a.key.localeCompare(b.key));
   result.heading="Customer relationship review";result.total=result.rows.length;result.summary=result.total+" customers with no recorded interaction or at least 90 days since one.";result.notes.push("Missing history is not proof a customer has been neglected.");
  }else{

@@ -1,11 +1,11 @@
 // FSI performance engine. Pure functions; no network, no external libraries.
-import {validDate,closedDeal,closedTask} from "./intelligence.js";
-export const dateOf=v=>typeof v==="string"&&validDate(v.slice(0,10))?v.slice(0,10):"";
-export const knownNumber=v=>v!==null&&v!==undefined&&String(v).trim()!==""&&["string","number"].includes(typeof v)&&Number.isFinite(Number(v))?Number(v):null;
+import {validDate,closedDeal,closedTask,historyDate,decimalNumber,recordedEstimate,moneyAmount,wonDeal,lostDeal,activeEquipment,validRecordScope} from "./intelligence.js";
+export const dateOf=historyDate;
+export const knownNumber=decimalNumber;
 const n=v=>knownNumber(v);
 const stage=o=>String(o.stage||o.status||"Prospecting").toLowerCase();
-const won=o=>["won","won / closed"].includes(stage(o));
-const lost=o=>stage(o)==="lost";
+const won=wonDeal;
+const lost=lostDeal;
 const unique=(rows,key=r=>r.id)=>Array.from(new Map(rows.filter(r=>key(r)).map(r=>[key(r),r])).values());
 const range=(d,p)=>!!d&&d>=p.start&&d<=p.end;
 const key=d=>d.toISOString().slice(0,10);
@@ -29,14 +29,14 @@ export function category(o){
  if(/training/.test(kind))return "Training";
  return "";
 }
-const value=o=>{const v=n(o.value);return v!==null&&v>=0&&o.estimateKnown!==false&&(v>0||o.estimateKnown===true)?v:null;};
+const value=recordedEstimate;
 const prob=o=>{const p=n(o.probability);return p!==null&&p>=0&&p<=100&&o.probabilityKnown!==false&&(p>0||o.probabilityKnown===true)?p:null;};
-const booked=o=>{const v=n(o.bookedValue);return v!==null&&v>=0?v:null;};
+const booked=o=>moneyAmount(o.bookedValue);
 const sumKnown=(rows,fn)=>{let total=0,known=0;for(const r of rows){const v=fn(r);if(v!==null){total+=v;known++;}}return {value:known?Math.round(total*100)/100:null,known,missing:rows.length-known};};
 const metric=(rows,fn)=>({...sumKnown(rows,fn),ids:rows.map(x=>x.id)});
 const roleMatches=(r,filter,key)=>filter==="all"||String(r[key]||"unknown")===filter;
 export function performance(state,period,today,filter="personal"){
- const opp=unique(state.opportunities),acts=unique(state.activities),cos=unique(state.companies);
+ const opp=unique(state.opportunities.filter(o=>validRecordScope(state,o))),acts=unique(state.activities.filter(a=>validRecordScope(state,a,{allowPersonal:true}))),cos=unique(state.companies);
  const scoped=opp.filter(o=>roleMatches(o,filter,"leadRole"));
  const open=scoped.filter(o=>!closedDeal(o));
  const closed=opp.filter(o=>(won(o)||lost(o))&&roleMatches(o,filter,"closeRole")&&range(dateOf(o.closedAt),period));
@@ -70,7 +70,7 @@ export function performance(state,period,today,filter="personal"){
 // A positive signal requires a recorded opportunity or confirmed dated equipment review.
 export function accountMatrix(state,today){
  const byCompany=new Map();for(const o of state.opportunities){const cat=category(o);if(!cat||!o.companyId)continue;const arr=byCompany.get(o.companyId)||[];arr.push({o,cat});byCompany.set(o.companyId,arr);}
- const dueByCompany=new Map();for(const e of state.equipment){for(const [field,cat,days] of [["contractEndDate","Hire",90],["serviceDueDate","Service",30],["trainingReviewDate","Training",30]]){const date=dateOf(e[field]);if(!date)continue;const diff=(Date.parse(date)-Date.parse(today))/86400000;if(diff<=days){const a=dueByCompany.get(e.companyId)||[];a.push({cat,date,e});dueByCompany.set(e.companyId,a);}}}
+ const dueByCompany=new Map();for(const e of state.equipment){if(!activeEquipment(e)||!validRecordScope(state,e))continue;for(const [field,cat,days] of [["contractEndDate","Hire",90],["serviceDueDate","Service",30],["trainingReviewDate","Training",30]]){const date=validDate(e[field])?e[field]:"";if(!date)continue;const diff=(Date.parse(date)-Date.parse(today))/86400000;if(diff<=days){const a=dueByCompany.get(e.companyId)||[];a.push({cat,date,e});dueByCompany.set(e.companyId,a);}}}
  return state.companies.filter(c=>String(c.recordType||c.type||c.status||"").toLowerCase().includes("customer")).map(c=>({company:c,cells:serviceCategories.map(cat=>{
  const deals=(byCompany.get(c.id)||[]).filter(x=>x.cat===cat).map(x=>x.o),due=(dueByCompany.get(c.id)||[]).filter(x=>x.cat===cat).sort((a,b)=>a.date.localeCompare(b.date));
  const live=deals.filter(o=>!closedDeal(o)),wins=deals.filter(won);
@@ -80,8 +80,8 @@ export function accountMatrix(state,today){
 export function renewalHorizon(state,today){
  const months=[];let cursor=new Date(today.slice(0,7)+"-01T00:00:00Z");for(let i=0;i<6;i++){months.push({month:key(cursor).slice(0,7),Hire:0,Service:0,Training:0,ids:[]});cursor.setUTCMonth(cursor.getUTCMonth()+1);}
  const overdue=[],missing={Hire:0,Service:0,Training:0};
- for(const e of state.equipment)for(const [field,cat] of [["contractEndDate","Hire"],["serviceDueDate","Service"],["trainingReviewDate","Training"]]){
- const d=dateOf(e[field]);if(!d){missing[cat]++;continue;}if(d<today){overdue.push({id:e.id,cat,date:d});continue;}const row=months.find(x=>x.month===d.slice(0,7));if(row){row[cat]++;row.ids.push(e.id);}
+ for(const e of state.equipment.filter(e=>activeEquipment(e)&&validRecordScope(state,e)))for(const [field,cat] of [["contractEndDate","Hire"],["serviceDueDate","Service"],["trainingReviewDate","Training"]]){
+ const d=validDate(e[field])?e[field]:"";if(!d){missing[cat]++;continue;}if(d<today){overdue.push({id:e.id,cat,date:d});continue;}const row=months.find(x=>x.month===d.slice(0,7));if(row){row[cat]++;row.ids.push(e.id);}
  }return {months,overdue,missing};
 }
 export function dealHealth(o,today){

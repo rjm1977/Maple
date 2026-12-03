@@ -1,5 +1,5 @@
 import {addressOf,accountUrl,hasPin,directionsUrl,sitesFor,siteFor} from "./account-locations.js";
-import {validDate} from "./intelligence.js";
+import {validDate,closedDeal,closedTask,wonDeal,validRecordScope} from "./intelligence.js";
 import {category} from "./performance.js";
 
 export const coverageArms = [
@@ -20,8 +20,8 @@ export const manualCoverageStatuses = ["supplied","external","gap"];
 const legacy = {Trucks:"sales",Hire:"hire",Service:"care",Examination:"care",Parts:"parts",Training:"training",Warehouse:"specialist"};
 const allowed = new Set(coverageArms.map(x=>x.id));
 const stage = o => String(o.stage || o.status || "").trim().toLowerCase();
-const isWon = o => ["won","won / closed"].includes(stage(o));
-const isClosed = o => isWon(o) || ["lost","deferred","closed","cancelled","canceled"].includes(stage(o));
+const isWon = wonDeal;
+const isClosed = closedDeal;
 const isQuoted = o => !isClosed(o) && (["quoted","negotiation"].includes(stage(o)));
 export const evidenceText = v => typeof v === "string" ? v.trim().slice(0,240) : "";
 const str = v => typeof v === "string" ? v : "";
@@ -47,7 +47,7 @@ export function coverageFor(company, opportunities) {
 }
 
 const labelSite=s=>s.name||s.town||s.postcode||"Unnamed site";
-const openTask=t=>!["completed","closed","done","cancelled","canceled"].includes(String(t.status||"").toLowerCase());
+const openTask=t=>!closedTask(t);
 const displayDate=d=>validDate(d)?new Intl.DateTimeFormat("en-GB",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"}).format(new Date(d+"T12:00:00Z")):"";
 const titleOf=o=>o.title||o.name||"Opportunity";
 const contactName=c=>[c?.name,c?.jobTitle].filter(Boolean).join(" · ");
@@ -59,7 +59,7 @@ export function coverageModel(state,company,sid="",today=""){
  const contacts=state.contacts.filter(r=>r.companyId===company.id);
  const scopedContacts=contacts.filter(r=>!scope||r.siteId===scope);
  const main=scopedContacts.find(c=>c.isPrimary)||scopedContacts[0]||null;
- const deals=state.opportunities.filter(r=>isLink(r,company.id,scope));
+ const deals=state.opportunities.filter(r=>isLink(r,company.id,scope)&&validRecordScope(state,r));
  const rows=coverageFor({...company,serviceCoverage:site?site.serviceCoverage:company.serviceCoverage},deals);
  const each=sites.map(s=>({id:s.id,label:labelSite(s),rows:coverageFor({...company,serviceCoverage:s.serviceCoverage},state.opportunities.filter(o=>isLink(o,company.id,s.id)))}));
  const options=rows.map(arm=>{

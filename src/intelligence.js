@@ -1,24 +1,56 @@
 // Deterministic commercial intelligence: no external service or generated facts.
-export const closedTask=t=>["done","completed","closed"].includes(String(t?.status||"").toLowerCase());
-export const closedDeal=o=>["won","lost","deferred","closed","won / closed"].includes(String(o?.stage||o?.status||"").toLowerCase());
+const canonical=v=>typeof v==="string"?v.trim().toLowerCase().replace(/\s+/g," "):"";
+const terminalTask=new Set(["done","completed","closed","cancelled","canceled"]);
+export const closedTask=t=>terminalTask.has(canonical(t?.status));
+export const completedTask=t=>["done","completed","closed"].includes(canonical(t?.status));
+const terminalDeal=new Set(["won","lost","deferred","closed","cancelled"]);
+const dealToken=v=>({ "won / closed":"won",canceled:"cancelled"}[canonical(v)]||canonical(v));
+export function dealLifecycle(o){
+ const stage=dealToken(o?.stage),status=dealToken(o?.status),a=terminalDeal.has(stage),b=terminalDeal.has(status);
+ const conflict=Boolean(stage&&status&&((a!==b)||(a&&b&&stage!==status)));
+ return {closed:a||b,conflict,decision:conflict?"":a?stage:b?status:"",stage:stage||status};
+}
+export const closedDeal=o=>dealLifecycle(o).closed;
+export const wonDeal=o=>dealLifecycle(o).decision==="won";
+export const lostDeal=o=>dealLifecycle(o).decision==="lost";
+export const activeEquipment=e=>!["disposed","sold","retired","scrapped","decommissioned","out of service","out-of-service","inactive","withdrawn"].includes(canonical(e?.status));
+export function decimalNumber(v){
+ if(typeof v==="string"){v=v.trim();if(!/^-?(?:\d+(?:\.\d+)?|\.\d+)$/.test(v))return null;v=Number(v);}
+ return typeof v==="number"&&Number.isFinite(v)&&Math.abs(v)<=Number.MAX_SAFE_INTEGER?v:null;
+}
+// GBP amounts are bounded to keep integer-penny sums exact at the intended 1,000-record scale.
+export function moneyAmount(v,{allowNegative=false}={}){
+ const n=decimalNumber(v);
+ if(n===null||(!allowNegative&&n<0)||Math.abs(n)>1e10)return null;
+ const p=Math.round(n*100);
+ return Math.abs(n-p/100)<=Math.max(1e-10,Math.abs(n)*Number.EPSILON*2)?p/100:null;
+}
+export function recordedEstimate(o){
+ if(!o||o.estimateKnown===false)return null;
+ const n=moneyAmount(o.value);return n!==null&&(n>0||o.estimateKnown===true)?n:null;
+}
+export function financialMeaning(o){
+ return {estimatedTotal:recordedEstimate(o),quotedAmount:moneyAmount(o?.quotedValue),quotationBasis:canonical(o?.priceBasis),bookedTotal:wonDeal(o)?moneyAmount(o?.bookedValue):null,expectedGp:moneyAmount(o?.grossProfit,{allowNegative:true}),realisedGp:wonDeal(o)?moneyAmount(o?.realisedGp,{allowNegative:true}):null};
+}
 const name=c=>c?.name||c?.companyName||"Company";
 const text=v=>String(v??"").trim();
 export function validDate(v){if(typeof v!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;const d=new Date(v+"T00:00:00Z");return !Number.isNaN(d.valueOf())&&d.toISOString().slice(0,10)===v;}
-const dateOnly=v=>typeof v==="string"&&validDate(v.slice(0,10))?v.slice(0,10):"";
+export const historyDate=v=>validDate(v)?v:typeof v==="string"&&/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.test(v)&&validDate(v.slice(0,10))&&Number.isFinite(Date.parse(v))?v.slice(0,10):"";
+const dateOnly=historyDate;
 const distance=(a,b)=>validDate(a)&&validDate(b)?Math.round((Date.parse(b)-Date.parse(a))/86400000):null;
 export function commercialAlerts(state,today){
  if(!validDate(today))return [];
  const alerts=[],companies=new Map(state.companies.map(c=>[c.id,c])),open=new Map(),latest=new Map();
  for(const t of state.tasks)if(t.companyId&&!closedTask(t)){const arr=open.get(t.companyId)||[];arr.push(t);open.set(t.companyId,arr);}
- for(const a of state.activities){if(["prospect-created","system","ai-review","market-signal","sale-decision"].includes(String(a.type)))continue;const day=dateOnly(a.createdAt);if(day&&day<=today&&day>(latest.get(a.companyId)||""))latest.set(a.companyId,day);}
+ for(const a of state.activities){if(!validRecordScope(state,a)||!isCustomerInteraction(a))continue;const day=historyDate(a.createdAt);if(day&&day<=today&&day>(latest.get(a.companyId)||""))latest.set(a.companyId,day);}
  const push=(companyId,key,title,reason,priority,date="")=>{if(!companies.has(companyId))return;const tasks=open.get(companyId)||[];alerts.push({id:key,companyId,companyName:name(companies.get(companyId)),title,reason,priority,date,existingActions:tasks.length});};
- for(const o of state.opportunities){if(closedDeal(o))continue;const stage=String(o.stage||"").toLowerCase();
-  if(stage==="quoted"||stage==="negotiation"){const q=dateOnly(o.quotedAt),age=distance(q,today);if(age!==null&&age>=14)push(o.companyId,"quote:"+o.id,"Review outstanding quotation",text(o.title||o.name)+" · "+age+" days since recorded quote date.",age>=30?1:2,q);else if(!q)push(o.companyId,"quote-date:"+o.id,"Confirm quotation date",text(o.title||o.name)+" · No quotation date recorded; age unknown.",4);}
+ for(const o of state.opportunities){if(closedDeal(o)||!validRecordScope(state,o))continue;const stage=String(o.stage||"").toLowerCase();
+  if(stage==="quoted"||stage==="negotiation"){const q=validDate(o.quotedAt)?o.quotedAt:"",age=distance(q,today);if(age!==null&&age>=14)push(o.companyId,"quote:"+o.id,"Review outstanding quotation",text(o.title||o.name)+" · "+age+" days since recorded quote date.",age>=30?1:2,q);else if(!q||age<0)push(o.companyId,"quote-date:"+o.id,"Confirm quotation date",text(o.title||o.name)+" · No quotation date recorded; age unknown.",4);}
   if(!((open.get(o.companyId)||[]).length)&&!text(o.nextAction))push(o.companyId,"deal:"+o.id,"Opportunity without next action",text(o.title||o.name)+" · No open company task or opportunity next action recorded.",2);
  }
- for(const e of state.equipment){const model=[e.make||e.brand,e.model||e.name].filter(Boolean).join(" ")||"Equipment";
+ for(const e of state.equipment){if(!activeEquipment(e)||!validRecordScope(state,e))continue;const model=[e.make||e.brand,e.model||e.name].filter(Boolean).join(" ")||"Equipment";
   for(const [key,label,threshold] of [["contractEndDate","Hire contract renewal",90],["serviceDueDate","Service due",30],["trainingReviewDate","Operator training review",30]]){
-   const due=dateOnly(e[key]),days=distance(today,due);if(days!==null&&days<=threshold)push(e.companyId,key+":"+e.id,label,model+" · recorded date "+due+(days<0?" (overdue)":days===0?" (today)":" ("+days+" days away)"),days<=0?0:days<=30?1:2,due);
+   const due=validDate(e[key])?e[key]:"",days=distance(today,due);if(days!==null&&days<=threshold)push(e.companyId,key+":"+e.id,label,model+" · recorded date "+due+(days<0?" (overdue)":days===0?" (today)":" ("+days+" days away)"),days<=0?0:days<=30?1:2,due);
   }
  }
  for(const c of state.companies){const customer=String(c.recordType||c.type||c.status||"").toLowerCase().includes("customer");if(!customer)continue;const last=latest.get(c.id),age=distance(last,today);if(!last)push(c.id,"history:"+c.id,"Review customer history","No dated customer interaction recorded.",4);else if(age>=90)push(c.id,"dormant:"+c.id,"Reconnect with customer",age+" days since last recorded interaction.",3,last);}
@@ -47,7 +79,31 @@ export function duplicateProposal(state,companyId,kind,title){
  // Shared integrity rules for task and deal scope.
  export const validSite=(state,cid,sid)=>!sid||state.sites.some(s=>s.id===sid&&s.companyId===cid);
  export const compatibleScope=(state,cid,a,b)=>validSite(state,cid,a)&&validSite(state,cid,b)&&(!a||!b||a===b);
- export function knownEstimate(o){
-  if(!o||closedDeal(o)||o.estimateKnown===false||!["number","string"].includes(typeof o.value)||String(o.value).trim()===""||!Number.isFinite(Number(o.value)))return null;
-  const n=Number(o.value);return n>0||n===0&&o.estimateKnown===true?n:null;
+ export function knownEstimate(o){return closedDeal(o)?null:recordedEstimate(o);}
+ export function validRecordScope(state,r,{allowPersonal=false}={}){
+  if(!r)return false;
+  if(!r.companyId)return allowPersonal&&!r.siteId&&!r.opportunityId;
+  if(!state.companies.some(c=>c.id===r.companyId)||!validSite(state,r.companyId,r.siteId))return false;
+  if(r.opportunityId){const d=state.opportunities.find(o=>o.id===r.opportunityId);if(!d||d.companyId!==r.companyId||!compatibleScope(state,r.companyId,r.siteId,d.siteId))return false;}
+  return true;
  }
+ export function isCustomerInteraction(a){return ["call","email","meeting","site-visit","visit","note","survey","site-survey","correspondence","customer-visit"].includes(canonical(a?.type));}
+ export function commercialIssues(state){
+  const out=[];
+  const add=(collection,r,field,message)=>out.push({key:collection+":"+r.id,collection,recordId:r.id,companyId:collection==="companies"?r.id:r.companyId||"",field,message});
+  for(const collection of ["contacts","sites","equipment","opportunities","tasks","activities"]){
+   for(const r of state[collection]||[]){
+    if(!validRecordScope(state,r,{allowPersonal:collection==="tasks"||collection==="activities"}))add(collection,r,"relationship","Check the company, depot or linked opportunity.");
+    if(collection==="opportunities"){
+     if(dealLifecycle(r).conflict)add(collection,r,"stage/status","Conflicting opportunity stage and status; excluded from active and confirmed-decision totals.");
+     for(const field of ["value","quotedValue","grossProfit","bookedValue","realisedGp"])if(r[field]!=null&&r[field]!==""&&moneyAmount(r[field],{allowNegative:["grossProfit","realisedGp"].includes(field)})===null)add(collection,r,field,"Invalid GBP amount; review the original record.");
+     for(const field of ["quotedAt","expectedCloseDate","revisitDate","closedAt"])if(r[field]&&!validDate(r[field]))add(collection,r,field,"Invalid commercial date.");
+    }
+    if(collection==="tasks"&&r.dueDate&&!validDate(r.dueDate))add(collection,r,"dueDate","Invalid commitment date; choose a valid date.");
+    if(collection==="equipment")for(const field of ["contractEndDate","serviceDueDate","trainingReviewDate"])if(r[field]&&!validDate(r[field]))add(collection,r,field,"Invalid equipment review date.");
+    if(collection==="activities"&&r.createdAt&&!historyDate(r.createdAt))add(collection,r,"createdAt","Invalid history date; excluded from dated evidence.");
+   }
+  }
+  return out;
+ }
+

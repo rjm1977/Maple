@@ -1,6 +1,6 @@
 // Connected commercial memory: a derived, read-only index of canonical CRM records.
 // No additional persisted copies, embeddings, subscriptions or third-party search.
-import {closedTask,closedDeal,validSite,compatibleScope,knownEstimate} from "./intelligence.js";
+import {closedTask,closedDeal,validSite,compatibleScope,knownEstimate,recordedEstimate,moneyAmount} from "./intelligence.js";
 const clean=v=>typeof v==="string"?v.trim():typeof v==="number"&&Number.isFinite(v)?String(v):"";
 const norm=v=>clean(v).normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase();
 const words=v=>norm(v).match(/[\p{L}\p{N}]+/gu)||[];
@@ -16,7 +16,7 @@ const TYPES={
 const identifiers=new Set(["postcode","serial","serialNumber","phone"]);
 const compact=v=>norm(v).replace(/[^\p{L}\p{N}]/gu,"");
 const tokensForField=f=>[...words(f.value),...(identifiers.has(f.key)&&compact(f.value)?[compact(f.value)]:[])];
-const recordedAmount=v=>["string","number"].includes(typeof v)&&String(v).trim()!==""&&Number.isFinite(Number(v))&&Number(v)>=0?Number(v):null;
+const recordedAmount=moneyAmount;
 const STOP=new Set(["a","an","the","of","for","to","and","with","in","at","on","is","my","our","me","show","find","about"]);
 const titleOf=(r,k)=>clean(r.title||r.name||r.companyName||r.subject||(k==="equipment"?[r.make||r.brand,r.model].map(clean).filter(Boolean).join(" "):""))||TYPES[k].label;
 const snippet=(v,terms)=>{const s=clean(v);if(s.length<=340)return s;const pos=terms.map(t=>norm(s).indexOf(t)).filter(i=>i>=0).sort((a,b)=>a-b)[0]??0;const start=Math.max(0,pos-75),end=Math.min(s.length,start+340);return (start?"…":"")+s.slice(start,end)+(end<s.length?"…":"");};
@@ -35,7 +35,7 @@ export function memoryIndex(state){
    const companyName=clean(c.name||c.companyName)||"Unnamed account",siteName=clean(site?.name);
    const fields=config.fields.map(key=>({key,value:clean(r[key])})).filter(f=>f.value);
    if(collection==="opportunities"){
-    const value=closedDeal(r)?(r.estimateKnown===false?null:recordedAmount(r.value)):knownEstimate(r);
+    const value=closedDeal(r)?recordedEstimate(r):knownEstimate(r);
     if(value!==null&&(value>0||r.estimateKnown===true))fields.push({key:closedDeal(r)?"historical recorded value":"estimate",value:String(value)});
     const quoted=recordedAmount(r.quotedValue);if(quoted!==null&&quoted>0)fields.push({key:"recorded quotation value",value:String(quoted)});
     for(const key of ["capacityKg","liftMm","maxWidthMm","power","application","attachments"]){const v=clean(r.requirementSpec?.[key]);if(v)fields.push({key:"requirement."+key,value:v});}

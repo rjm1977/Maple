@@ -1,3 +1,4 @@
+import {closedDeal,validRecordScope} from "./intelligence.js";
 // Conservative commercial fit checks, not engineering or safety certification.
 const clean=v=>String(v??"").trim().toLowerCase();
 const positive=v=>v!==null&&v!==undefined&&String(v).trim()!==""&&Number.isFinite(Number(v))&&Number(v)>0;
@@ -24,4 +25,4 @@ export function extractClues(text){
  const uncertain=/\b(?:no|not|never|without|none|don't|doesn't|didn't|isn't|aren't|won't|cannot|can't|denied|declined|no longer|already resolved|might|maybe|possibly|if)\b/i;
  return rules.flatMap(([type,re])=>{const evidence=clauses.find(t=>re.test(t)&&!uncertain.test(t));return evidence?[{type,evidence:evidence.slice(0,500)}]:[]});
 }
-export function requirementsFromState(state){return state.opportunities.filter(o=>!["won","lost","cancelled","canceled","deferred","closed","won / closed"].includes(clean(o.stage||o.status))).map(o=>({id:o.id,companyId:o.companyId,title:o.title||"Recorded requirement",...Object.fromEntries(["capacityKg","liftMm","power","application","attachments","maxWidthMm"].map(k=>[k,o.requirementSpec?.[k]??null]))}));}
+export function requirementsFromState(state){return state.opportunities.filter(o=>!closedDeal(o)&&validRecordScope(state,o)).map(o=>({id:o.id,companyId:o.companyId,title:o.title||"Recorded requirement",...Object.fromEntries(["capacityKg","liftMm","power","application","attachments","maxWidthMm"].map(k=>[k,o.requirementSpec?.[k]??null]))}));}

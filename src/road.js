@@ -1,6 +1,6 @@
 import {accountUrl,addressOf,postcodeOf,postcodeKey,hasPin,directionsUrl,sitesFor,siteFor} from "/account-locations.js";
 import {clueTypes,profitableDetours} from "/radar.js";
-import {validDate} from "/intelligence.js";
+import {validDate,closedTask} from "/intelligence.js";
 const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])),uid=()=>globalThis.crypto?.randomUUID?.()||"fsi-"+Date.now().toString(36)+Math.random().toString(36).slice(2);
 let state={companies:[],contacts:[],sites:[],equipment:[],opportunities:[],tasks:[],activities:[],settings:{}},version=null,map=null,markers=[],gps=null,userMarker=null,pinMarker=null,candidate=null,pinMode=false,selectedId="",selectedSiteId="",saveQueue=Promise.resolve();
 let roadLoaded=false,roadBlocked=false,roadBusy=false;
@@ -25,7 +25,7 @@ function roadMutation(fn){return async function(...args){
  catch(e){state=before;console.error(e);connection("Action failed; reload to verify","error");renderAll();drawMarkers();}
  finally{roadBusy=false;buttons.forEach((b,i)=>b.disabled=roadBlocked||(i===1?!candidate:disabled[i]));}
 };}
-const companyName=c=>c?.name||c?.companyName||"Unnamed business",companyType=c=>String(c?.recordType||c?.type||c?.status||"prospect").toLowerCase().includes("customer")?"customer":"prospect",isOpen=t=>!["done","completed","closed"].includes(String(t?.status||"").toLowerCase()),dateToday=()=>new Date().toLocaleDateString("en-CA"),addDays=n=>{const d=new Date();d.setDate(d.getDate()+n);return d.toLocaleDateString("en-CA")};
+const companyName=c=>c?.name||c?.companyName||"Unnamed business",companyType=c=>String(c?.recordType||c?.type||c?.status||"prospect").toLowerCase().includes("customer")?"customer":"prospect",isOpen=t=>!closedTask(t),dateToday=()=>new Date().toLocaleDateString("en-CA"),addDays=n=>{const d=new Date();d.setDate(d.getDate()+n);return d.toLocaleDateString("en-CA")};
 function connection(message,kind=""){const el=$("#connection");el.innerHTML="<i></i>"+esc(message);el.className="connection "+kind}
 function formatDate(d){if(!d)return"No date";const x=new Date(d+"T12:00:00");return Number.isNaN(x.getTime())?d:x.toLocaleDateString("en-GB",{day:"numeric",month:"short"})}
 function isManualPin(c){return hasPin(c)&&(c.geoSource==="manual"||!!c.locationPinnedAt||!c.geocodedPostcode)}

@@ -1,8 +1,7 @@
 // Daily selling plan. Read-only, grounded in CRM commitments and shared commercial intelligence.
 import {commercialLoop} from "./commercial-loop.js";
-import {closedTask,closedDeal,validDate,compatibleScope,validSite,knownEstimate} from "./intelligence.js";
+import {closedTask,closedDeal,validDate,compatibleScope,validSite,knownEstimate,historyDate,validRecordScope} from "./intelligence.js";
 const date=v=>validDate(v)?v:"";
-const historyDate=v=>date(v)||(typeof v==="string"&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(v)&&Number.isFinite(Date.parse(v))&&validDate(v.slice(0,10))?v.slice(0,10):"");
 const clock=v=>typeof v==="string"&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v)?v:"";
 const days=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/86400000);
 const field=new Set(["site-survey","customer-visit","part-ex-valuation","prospecting-day","site-visit"]);
@@ -39,7 +38,7 @@ export function dailyPlan(state,today,loop){
   }
  }
  for(const a of state.activities){
-  if(!companies.has(a.companyId)||a.aiReviewedAt||(a.createdAt&&(!historyDate(a.createdAt)||historyDate(a.createdAt)>today))||["prospect-created","system","ai-review","market-signal","sale-decision"].includes(a.type)||clean(a.notes||a.description||a.body).length<15)continue;
+  if(!companies.has(a.companyId)||!validRecordScope(state,a)||a.aiReviewedAt||(a.createdAt&&(!historyDate(a.createdAt)||historyDate(a.createdAt)>today))||["prospect-created","system","ai-review","market-signal","sale-decision"].includes(a.type)||clean(a.notes||a.description||a.body).length<15)continue;
   result.counts.capture++;
   push("next",{key:"capture:"+a.id,kind:"capture",activityId:a.id,companyId:a.companyId,siteId:a.siteId||"",...context(a.companyId,a.siteId),title:"Review conversation for CRM updates",reason:Array.isArray(a.aiPendingProposals)&&a.aiPendingProposals.length?a.aiPendingProposals.length+" saved suggestions await review":clean(a.notes||a.description||a.body).slice(0,150),rank:55,priority:2,status:"Suggested",date:historyDate(a.createdAt),value:null,hints:[]});
  }
