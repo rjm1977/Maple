@@ -5,6 +5,8 @@ const jsFiles = [
   "src/app.js",
   "src/crm.js",
   "src/service-coverage.js",
+  "src/account-locations.js",
+  "src/account-map.js",
   "src/copilot.js",
   "src/email.js",
   "src/road.js",

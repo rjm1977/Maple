@@ -1,0 +1,9 @@
+# Company 360: site coverage
+Use Accounts → a company → **What do we supply?**. The location buttons and map markers filter the seven arms, linked opportunities and fleet. An unspecified location is never inferred from a name or postcode.
+
+- Company and depot coordinates remain on the existing company and site records. The summary reuses Road Mode's postcode validation and does not geocode or write data merely by opening an account. Use Road Mode to refresh pins. If map tiles are unavailable, the coordinate plot and address list remain usable.
+- Coverage is stored on the selected CRM site, or on the company for the all-sites level. Confirm the status and what service it refers to; the supplier, account contact, confirmed date and existing note are optional and remain editable. A partial site result is not treated as known everywhere. Different recorded site statuses are shown as Mixed by site.
+- Why now requires a recorded date with supporting coverage evidence, and never starts a call or opens a task automatically. The service panel can open evidence or pass the selected contact into the existing call outcome form. Only confirmed records change when saved.
+- Existing fleet and opportunities can be assigned to an existing site in Edit. Road visits and CRM calls can record the site and carry it into their linked follow-up. The Open Road Mode and Open CRM record links retain the selected site. No existing records are backfilled or imported.
+- Test: install Playwright 1.51.1 and Leaflet 1.9.4 for the isolated harness and run `node scripts/company-sites-smoke.cjs` after installing Playwright Chromium. It uses real SQLite, the packaged Leaflet library with synthetic tiles, and fictional records only.
+- This change does not alter Vercel settings, storage credentials, the live app, or SSO. The known recovered-source limitation around the send-email handler remains a separate production release blocker.
