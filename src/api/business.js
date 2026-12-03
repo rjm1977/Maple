@@ -1,5 +1,5 @@
 import stateHandler from "./state.js";
-import {parseQuestion,validReport,businessReport,reportTypes} from "../business-answers.js";
+import {parseQuestion,validReport,businessReport,reportTypes,unsupportedQuestion} from "../business-answers.js";
 const MODEL="openai/gpt-oss-20b";
 const schema={type:"object",properties:{type:{type:"string",enum:[...reportTypes,"unsupported"]},query:{type:"string"},target:{type:"number"}},required:["type","query","target"],additionalProperties:false};
 const respond=(res,status,body)=>{res.statusCode=status;res.setHeader("Content-Type","application/json; charset=utf-8");res.setHeader("Cache-Control","private, no-store");res.setHeader("X-Content-Type-Options","nosniff");return res.end(JSON.stringify(body));};
@@ -21,7 +21,9 @@ export function createBusinessHandler(loadState=read,classify=classifyQuestion){
  try{
  const current=await loadState();if(current.status!==200)return respond(res,current.status,current.body);
  if(!Object.hasOwn(b,"version")||b.version!==current.body.version)return respond(res,409,{error:"Workspace changed. Reload before asking again."});
- let plan=parseQuestion(q),mode="rules";if(!plan){mode="ai";try{plan=await classify(q);}catch{plan=null;}}
+ let plan=parseQuestion(q),mode="rules";if(!plan&&!unsupportedQuestion(q)){mode="ai";try{plan=validReport(await classify(q));}catch{plan=null;}}
+ if(mode==="ai"&&plan?.type==="target")plan=null; // Never accept an AI-created financial target.
+ if(mode==="ai"&&plan?.type==="search"){const tokens=v=>v.toLowerCase().match(/[\p{L}\p{N}]+/gu)||[];const input=new Set(tokens(q));if(!tokens(plan.query).every(t=>input.has(t)))plan=null;}
  if(!plan)return respond(res,200,{supported:false,mode,version:current.body.version,message:"I could not safely interpret that question. Try a supported report or search recorded evidence. No records were changed."});
  const today=new Date().toLocaleDateString("en-CA",{timeZone:"Europe/London"}),report=businessReport(current.body.state,plan,today);
  return respond(res,200,{supported:true,mode,version:current.body.version,report});
