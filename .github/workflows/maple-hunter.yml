@@ -1,0 +1,21 @@
+name: Maple Workshop Hunter Engine
+on:
+  push:
+    branches: [test/fsi-engineering]
+    paths: ['src/hunter.js','src/api/hunter.js','scripts/hunter-live.mjs','.github/workflows/maple-hunter.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  hunter:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: node --test tests/hunter.test.mjs
+      - run: node scripts/hunter-live.mjs

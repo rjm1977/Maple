@@ -1,0 +1,54 @@
+// FSA public establishment discovery. No CRM, rating scores, personal contacts or AI sent upstream.
+const base="https://api.ratings.food.gov.uk";
+const text=v=>typeof v==="string"?v.trim():"";
+const key=v=>text(v).toLowerCase().replace(/[^a-z0-9]/g,"");
+export const territories=["Neath Port Talbot","Swansea","Bridgend","Cardiff","Carmarthenshire","Newport","Caerphilly","Rhondda Cynon Taf","Powys","Pembrokeshire","Blaenau Gwent","Merthyr Tydfil","Torfaen","Monmouthshire","Vale of Glamorgan","Bristol","South Gloucestershire","Herefordshire"];
+const categories=["Manufacturers/packers","Distributors/Transporters"];
+const commercial=/\b(?:industrial estate|business park|trading estate|enterprise park|industrial park|distribution centre|warehouse|factory|unit\s+[a-z0-9]+|industrial unit)\b/i;
+const legal=/\b(?:limited|ltd|plc|llp)\b/i;
+export function normaliseHunter(rows,authority){
+ const unique=new Map();
+ for(const r of Array.isArray(rows)?rows:[]){
+  const id=Number(r?.FHRSID),name=text(r?.BusinessName),category=categories.find(x=>key(x)===key(r?.BusinessType));
+  if(!Number.isSafeInteger(id)||id<=0||!name||!category||key(r?.LocalAuthorityName)!==key(authority))continue;
+  const address=[r.AddressLine1,r.AddressLine2,r.AddressLine3,r.AddressLine4].map(text).filter(Boolean).join(", "),postcode=text(r.PostCode).toUpperCase();
+  // Deliberately exclude residential/withheld/unknown premises and named sole traders; category is not fleet evidence.
+  if(!commercial.test(address)||!legal.test(name)||!postcode||!/^\w{2,4}\s*\d[A-Z]{2}$/i.test(postcode))continue;
+  unique.set(id,{id:"fsa:"+id,sourceId:id,name:name.slice(0,180),category,authority,address:address.slice(0,300),postcode,sourceUrl:"https://ratings.food.gov.uk/business/"+id,reason:"Public register category and industrial premises",qualification:["Confirm the company is trading at this premises.","Confirm whether it handles pallets or operates lifting equipment.","Identify the responsible business contact and any genuine requirement."],intent:"Unknown"});
+ }
+ return [...unique.values()].sort((a,b)=>a.name.localeCompare(b.name)||a.sourceId-b.sourceId);
+}
+async function get(path,fetcher,signal){
+ const url=new URL(path,base);if(url.origin!==base)throw Error("Invalid source");
+ const res=await fetcher(url,{headers:{accept:"application/json","x-api-version":"2","accept-language":"en-GB"},redirect:"error",signal});
+ if(!res.ok)throw Error("FSA HTTP "+res.status);
+ const reader=res.body.getReader(),chunks=[];let size=0;
+ while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>3_000_000){await reader.cancel();throw Error("Response exceeds bound");}chunks.push(value);}
+ return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+}
+export async function scanHunter(authority,{fetcher=fetch,now=()=>new Date()}={}){
+ if(!territories.includes(authority))throw Error("Unsupported territory");
+ const signal=AbortSignal.timeout(11000),checkedAt=now().toISOString(),rows=[],failures=[];let scanned=0,complete=true;
+ try{
+  const [a,b]=await Promise.all([get("/Authorities/basic",fetcher,signal),get("/BusinessTypes/basic",fetcher,signal)]);
+  const aid=a.authorities?.find(r=>key(r.Name)===key(authority))?.LocalAuthorityId;
+  const types=categories.map(c=>({category:c,id:b.businessTypes?.find(r=>key(r.BusinessTypeName)===key(c))?.BusinessTypeId}));
+  if(!Number.isInteger(aid)||types.some(x=>!Number.isInteger(x.id)))throw Error("Source catalogue changed");
+  for(const {category,id} of types){
+   try{
+    for(let page=1;page<=2;page++){
+     const q=new URLSearchParams({localAuthorityId:String(aid),businessTypeId:String(id),pageNumber:String(page),pageSize:"100",sortOptionKey:"alpha"});
+     const d=await get("/Establishments?"+q,fetcher,signal);
+     if(!Array.isArray(d.establishments)||!Number.isInteger(d.meta?.totalPages))throw Error("Unexpected source page");
+     scanned+=d.establishments.length;rows.push(...d.establishments);
+     if(page>=d.meta.totalPages)break;if(page===2)complete=false;
+    }
+   }catch{failures.push(category);complete=false;}
+  }
+ }catch{failures.push("Source catalogue");complete=false;}
+ return {source:"Food Standards Agency FHRS",checkedAt,authority,scanned,complete,failures,prospects:normaliseHunter(rows,authority).slice(0,100),scope:"Registered limited companies at explicitly industrial addresses in two food-sector categories. Not a full business directory; no forklift need or buying intent established.",attribution:"Contains public sector information licensed under the Open Government Licence v3.0."};
+}
+export function hunterMatch(state,p){
+ const source=state.activities.find(a=>a.hunterSourceId===p.id),name=key(p.name.replace(/\b(?:limited|ltd|plc|llp)\b/gi,""));
+ return {captured:!!source,matches:state.companies.filter(c=>key(text(c.name||c.companyName).replace(/\b(?:limited|ltd|plc|llp)\b/gi,""))===name).map(c=>c.id)};
+}
