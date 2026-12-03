@@ -41,7 +41,7 @@ function contextFor(state,cid,sid=""){
  return out;
 }
 function valid(result){return result&&typeof result==="object"&&!Array.isArray(result)&&strings.every(k=>typeof result[k]==="string")&&arrays.every(k=>Array.isArray(result[k])&&result[k].every(x=>typeof x==="string"));}
-export default async function handler(req,res){
+export function createAssistantHandler(loadState=readState){return async function handler(req,res){
  const configured=Boolean(process.env.GROQ_API_KEY);
  if(req.method==="GET")return reply(res,200,{configured,model:MODEL,demoEnabled:process.env.VERCEL_ENV==="preview"});
  if(req.method!=="POST"){res.setHeader("Allow","GET, POST");return reply(res,405,{error:"Method not allowed."});}
@@ -49,7 +49,7 @@ export default async function handler(req,res){
  let body=req.body;try{if(typeof body==="string"||Buffer.isBuffer(body))body=JSON.parse(String(body));}catch{return reply(res,400,{error:"Invalid JSON."});}
  if(typeof body?.companyId!=="string"||body.companyId.length>200||!Object.hasOwn(ACTIONS,body.action))return reply(res,400,{error:"Choose a CRM company and a valid AI action."});
  try{
-  const current=await readState();if(current.status!==200)return reply(res,current.status,current.body);
+  const current=await loadState();if(current.status!==200)return reply(res,current.status,current.body);
   const requestedSite=typeof body.siteId==="string"?body.siteId:"";
   if(requestedSite&&!current.body.state.sites.some(s=>s.id===requestedSite&&s.companyId===body.companyId))return reply(res,400,{error:"Choose a site belonging to the selected company."});
   const context=contextFor(current.body.state,body.companyId,requestedSite);
@@ -71,4 +71,5 @@ export default async function handler(req,res){
   if(!valid(result))return reply(res,502,{error:"The AI answer did not match the required structure."});
   return reply(res,200,{result,model:MODEL});
  }catch(e){console.warn("FSI AI request failed:",e?.name);return reply(res,503,{error:"AI service temporarily unavailable. No alternate provider was attempted."});}
-}
+};}
+export default createAssistantHandler();
