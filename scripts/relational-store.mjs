@@ -13,7 +13,8 @@ export function schemaSql(){
  const ddl=["CREATE SCHEMA IF NOT EXISTS "+schema,
  "CREATE TABLE IF NOT EXISTS "+schema+".workspaces (id text PRIMARY KEY, version integer NOT NULL CHECK (version>=1), metadata jsonb NOT NULL)",
  "CREATE TABLE IF NOT EXISTS "+schema+".audit (workspace text NOT NULL REFERENCES "+schema+".workspaces(id), version integer NOT NULL, operation text NOT NULL, collection text, record_id text, digest text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(workspace,version))"];
- for(const k of COLLECTIONS){
+ // Create referenced tables before referencing tables; deferred checks defer row constraints, not DDL resolution.
+ for(const k of ["companies","sites","opportunities","contacts","equipment","tasks","activities"]){
   const linked=k!=="companies",site=linked&&k!=="sites",deal=k==="tasks"||k==="activities";
   const cols=["workspace text NOT NULL REFERENCES "+schema+".workspaces(id)","id text NOT NULL CHECK (length(btrim(id))>0)","ordinal integer NOT NULL CHECK (ordinal>=0)","payload jsonb NOT NULL CHECK (jsonb_typeof(payload)='object' AND payload->>'id'=id)","PRIMARY KEY(workspace,id)","UNIQUE(workspace,ordinal)"];
   if(linked){cols.push("company_id text GENERATED ALWAYS AS (nullif(payload->>'companyId','')) STORED",fk("workspace,company_id","companies","workspace,id"));if(!deal)cols.push("CHECK(company_id IS NOT NULL)");}
