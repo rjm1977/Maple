@@ -16,7 +16,7 @@ export function schemaSql(){
  // Create referenced tables before referencing tables; deferred checks defer row constraints, not DDL resolution.
  for(const k of ["companies","sites","opportunities","contacts","equipment","tasks","activities"]){
   const linked=k!=="companies",site=linked&&k!=="sites",deal=k==="tasks"||k==="activities";
-  const cols=["workspace text NOT NULL REFERENCES "+schema+".workspaces(id)","id text NOT NULL CHECK (length(btrim(id))>0)","ordinal integer NOT NULL CHECK (ordinal>=0)","payload jsonb NOT NULL CHECK (jsonb_typeof(payload)='object' AND payload->>'id'=id)","PRIMARY KEY(workspace,id)","UNIQUE(workspace,ordinal)"];
+  const cols=["workspace text NOT NULL REFERENCES "+schema+".workspaces(id)","id text NOT NULL CHECK (length(btrim(id))>0)","ordinal integer NOT NULL CHECK (ordinal>=0)","payload jsonb NOT NULL CHECK (jsonb_typeof(payload)='object' AND payload ? 'id' AND jsonb_typeof(payload->'id')='string' AND payload->>'id'=id)","PRIMARY KEY(workspace,id)","UNIQUE(workspace,ordinal)"];
   if(linked){cols.push("company_id text GENERATED ALWAYS AS (nullif(payload->>'companyId','')) STORED",fk("workspace,company_id","companies","workspace,id"));if(!deal)cols.push("CHECK(company_id IS NOT NULL)");}
   if(k==="sites"||k==="opportunities")cols.push("UNIQUE(workspace,id,company_id)");
   if(site)cols.push("site_id text GENERATED ALWAYS AS (nullif(payload->>'siteId','')) STORED","CHECK(site_id IS NULL OR company_id IS NOT NULL)",fk("workspace,site_id,company_id","sites","workspace,id,company_id"));

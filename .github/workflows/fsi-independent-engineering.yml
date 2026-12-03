@@ -79,7 +79,7 @@ jobs:
     name: Maple Workshop connected Groq + PostgreSQL + Chromium
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    needs: [regression, database, browser, live-ai]
+    needs: [regression, database, browser, live-ai, native-postgres]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -93,3 +93,33 @@ jobs:
           VERCEL_ENV: preview
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY || secrets.MAPLE }}
         run: node scripts/maple-connected-browser.mjs
+  native-postgres:
+    name: Native PostgreSQL multi-connection and 50k-record gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: fsi_test
+          POSTGRES_PASSWORD: fictional_ci_only
+          POSTGRES_DB: fsi_test
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U fsi_test -d fsi_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: npm ci --no-audit --no-fund
+      - name: Native database transaction, corruption and scale tests
+        env:
+          MAPLE_NATIVE_TEST_PORT: ${{ job.services.postgres.ports[5432] }}
+        run: node scripts/native-postgres-gate.mjs
