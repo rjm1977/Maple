@@ -40,18 +40,22 @@ export function commercialLoop(state,today){
   const ranked=rows.sort(order),unique=[];const seen=new Set();
   for(const r of ranked){const key=r.opportunityId&&r.source!=="Stock screening"?"deal:"+r.opportunityId:r.id;if(seen.has(key))continue;seen.add(key);unique.push(r);}
   const pending=tasks.get(cid)||[];
-  if(pending.length){
-   // Prefer the commitment for the actual opportunity; otherwise only attach account-level evidence.
-   for(const r of unique){const candidates=r.opportunityId?pending.filter(t=>t.opportunityId===r.opportunityId):pending;
-    if(!candidates.length)continue;
-    const t=[...candidates].sort((a,b)=>(a.dueDate||"9999").localeCompare(b.dueDate||"9999")||a.id.localeCompare(b.id))[0];
-    (commitmentHints[t.id]??=[]).push(r);
-   }
-   // Unrelated opportunity evidence remains available in the additional signal views.
-   continue;
+  const unmatched=[];
+  for(const r of unique){
+   // Only attach evidence to the commitment it actually belongs to.
+   const candidates=pending.filter(t=>t.radarKey===r.id||
+    (r.opportunityId&&t.opportunityId===r.opportunityId)||
+    (r.equipmentId&&t.equipmentId===r.equipmentId&&t.evidenceKey===r.id)||
+    (r.sourceActivityId&&t.sourceActivityId===r.sourceActivityId));
+   if(!candidates.length){unmatched.push(r);continue;}
+   const t=[...candidates].sort((a,b)=>(a.dueDate||"9999").localeCompare(b.dueDate||"9999")||a.id.localeCompare(b.id))[0];
+   (commitmentHints[t.id]??=[]).push(r);
   }
-  const first=unique[0],c=companies.get(cid);
-  actions.push({...first,companyName:c.name||c.companyName||"Account",supporting:unique.slice(1,3),signalCount:unique.length});
+  // An unrelated appointment must never hide a separate revenue opportunity.
+  if(unmatched.length){
+   const first=unmatched[0],c=companies.get(cid);
+   actions.push({...first,companyName:c.name||c.companyName||"Account",supporting:unmatched.slice(1),signalCount:unmatched.length});
+  }
  }
  return {actions:actions.sort(order),commitmentHints,stock,stockMatches,stockConflicts};
 }
