@@ -15,6 +15,7 @@ if(process.env.VERCEL_ENV==="preview"&&["feature/fsi-consolidated-workspace","fe
  for(const smoke of process.env.VERCEL_GIT_COMMIT_REF==="feature/fsi-live-ai-cloud"?[]:["scripts/live-ai-smoke.mjs","scripts/browser-workspace-smoke.mjs"]){try{execFileSync(process.execPath,[smoke],{stdio:"inherit",timeout:180000});}catch(e){console.error("FSI OPTIONAL SMOKE FAILED: "+smoke+" ("+(e.status??e.code??"unknown")+")");}}
 }
 if(process.env.VERCEL_ENV==="preview"&&process.env.VERCEL_GIT_COMMIT_REF==="feature/fsi-live-ai-cloud")execFileSync(process.execPath,["scripts/live-connected-browser.mjs"],{stdio:"inherit",timeout:180000});
+if(process.env.VERCEL_ENV==="preview"&&process.env.VERCEL_GIT_COMMIT_REF==="feature/fsi-live-ai-cloud")execFileSync(process.execPath,["scripts/relational-lab.mjs"],{stdio:"inherit",timeout:180000});
 const src=new URL("../src/",import.meta.url),dist=new URL("../dist/",import.meta.url);
 const names=readdirSync(src,{withFileTypes:true}).filter(f=>f.isFile()&&basename(f.name)===f.name&&/^[a-z0-9][a-z0-9.-]*$/.test(f.name)&&[".js",".css",".html"].includes(extname(f.name))).map(f=>f.name);
 if(!["index.html","crm.js","service-coverage.js","account-locations.js","road.html"].every(x=>names.includes(x)))throw new Error("Missing required FSI Preview assets.");
