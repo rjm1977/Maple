@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 const jsFiles = [
   "src/app.js",
   "src/crm.js",
+  "src/service-coverage.js",
   "src/copilot.js",
   "src/email.js",
   "src/road.js",
