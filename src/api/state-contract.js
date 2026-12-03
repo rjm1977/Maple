@@ -23,7 +23,7 @@ export function normalise(source) {
 export function validateStateIntegrity(state) {
   const companyIds = new Set(state.companies.map(x => x.id));
   const mustLink = new Set(["contacts","sites","equipment","opportunities"]);
-  const primary = new Set();
+  const primary = new Set(), hunterSources=new Set(), hunterTasks=new Set(), activityIndex=new Map(state.activities.map(a=>[a.id,a]));
   const sites=new Map(state.sites.map(r=>[r.id,r])),deals=new Map(state.opportunities.map(r=>[r.id,r]));
   for (const key of COLLECTIONS) {
     const ids = new Set();
@@ -41,6 +41,11 @@ export function validateStateIntegrity(state) {
         const deal=deals.get(row.opportunityId);
         if(!deal||deal.companyId!==row.companyId||(row.siteId&&deal.siteId&&row.siteId!==deal.siteId))throw new Error("Invalid opportunity link in "+key);
       }
+      if(key==="activities"&&row.hunterSourceId){
+        if(typeof row.hunterSourceId!=="string"||!/^fsa:[1-9]\\d*$/.test(row.hunterSourceId)||row.sourceUrl!=="https://ratings.food.gov.uk/business/"+row.hunterSourceId.slice(4)||!companyIds.has(row.companyId)||hunterSources.has(row.hunterSourceId))throw Error("Invalid or duplicate Hunter evidence");
+        hunterSources.add(row.hunterSourceId);
+      }
+      if(key==="tasks"&&row.hunterSourceId){const source=activityIndex.get(row.sourceActivityId);if(!source||source.companyId!==row.companyId||source.hunterSourceId!==row.hunterSourceId||hunterTasks.has(row.hunterSourceId))throw Error("Invalid or duplicate Hunter task");hunterTasks.add(row.hunterSourceId);}
       if (key === "contacts" && row.isPrimary) {
         if (primary.has(row.companyId)) throw new Error("Multiple primary contacts for one company");
         primary.add(row.companyId);

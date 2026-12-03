@@ -1,5 +1,6 @@
 // Local research priority, not a buying probability. No CRM data leaves the browser.
 import {hunterMatch} from "./hunter.js";
+import {validDate} from "./intelligence.js";
 const text=v=>typeof v==="string"?v.trim():"";
 const direct=/\b(?:warehouse|factory|distribution centre|distribution center)\b/i,industrial=/\b(?:industrial estate|industrial park|trading estate|enterprise park|business park|industrial unit)\b/i;
 const valid=p=>p&&/^fsa:[1-9]\d*$/.test(p.id)&&p.sourceUrl==="https://ratings.food.gov.uk/business/"+p.id.slice(4)&&["Manufacturers/packers","Distributors/Transporters"].includes(p.category)&&text(p.name)&&text(p.postcode)&&text(p.address);
@@ -18,4 +19,21 @@ export function hunterShortlist(state,prospects){
  }
  const order={new:0,existing:1,recorded:2};
  return out.sort((a,b)=>order[a.status]-order[b.status]||b.brief.strength-a.brief.strength||a.prospect.name.localeCompare(b.prospect.name)||a.index-b.index);
+}
+
+// Build a complete, read-only mutation plan before touching local or remote state.
+export function planHunterCapture(state,p,{choice,due,confirmed,today,now,makeId}){
+ const b=prospectBrief(p);if(!b||confirmed!==true||!validDate(due)||!validDate(today)||due<today)throw Error("Confirm the source, matching account and a current or future date.");
+ const m=hunterMatch(state,p);if(m.captured)throw Error("This establishment is already recorded.");
+ const records=[];let c;
+ if(choice==="new"){
+  if(m.matches.length)throw Error("Review the existing account.");
+  c={id:makeId(),name:p.name,companyName:p.name,recordType:"prospect",type:"prospect",status:"prospect",source:"FSA public register",originRole:"unknown",originConfirmed:false,createdAt:now,updatedAt:now};records.push(["companies",c]);
+ }else{if(!m.matches.includes(choice))throw Error("Choose a matching account.");c=state.companies.find(x=>x.id===choice);}
+ if(!c)throw Error("Choose an existing account.");
+ const label=c.name||c.companyName,aid="hunter-evidence-"+p.id,tid="hunter-task-"+p.id,note=p.category+" · "+p.address+" · "+p.postcode+" · public register, need unconfirmed.";
+ if(state.activities.some(a=>a.id===aid)||state.tasks.some(t=>t.id===tid))throw Error("Hunter record already exists; reload and review.");
+ records.push(["activities",{id:aid,companyId:c.id,companyName:label,type:"market-signal",title:"Qualify registered food-sector business",signalType:"Other",description:note,notes:note,source:"Food Standards Agency FHRS",sourceUrl:p.sourceUrl,observedDate:today,hunterSourceId:p.id,createdAt:now}]);
+ records.push(["tasks",{id:tid,companyId:c.id,companyName:label,sourceActivityId:aid,hunterSourceId:p.id,title:"Qualify premises · "+p.postcode,type:"follow-up",status:"open",dueDate:due,createdAt:now,notes:b.qualification.join(" ")}]);
+ return {records,companyId:c.id};
 }

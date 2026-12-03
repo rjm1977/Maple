@@ -51,5 +51,5 @@ export async function scanHunter(authority,{fetcher=fetch,now=()=>new Date()}={}
 }
 export function hunterMatch(state,p){
  const source=state.activities.find(a=>a.hunterSourceId===p.id),name=key(p.name.replace(/\b(?:limited|ltd|plc|llp)\b/gi,""));
- return {captured:!!source,matches:state.companies.filter(c=>key(text(c.name||c.companyName).replace(/\b(?:limited|ltd|plc|llp)\b/gi,""))===name).map(c=>c.id)};
+ return {captured:!!source,matches:name?state.companies.filter(c=>key(text(c.name||c.companyName).replace(/\b(?:limited|ltd|plc|llp)\b/gi,""))===name).map(c=>c.id):[]};
 }
