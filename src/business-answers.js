@@ -10,10 +10,16 @@ const days=(a,b)=>validDate(a)&&validDate(b)?Math.round((Date.parse(b)-Date.pars
 const currency=n=>new Intl.NumberFormat("en-GB",{style:"currency",currency:"GBP",maximumFractionDigits:2}).format(n);
 const validDeal=(s,o)=>s.companies.some(c=>c.id===o.companyId)&&validSite(s,o.companyId,o.siteId);
 const closed=o=>closedDeal(o)||["cancelled","canceled"].includes(lower(o.stage||o.status));
-const amount=o=>knownEstimate(o);
+const amount=o=>{const v=knownEstimate(o);return v!==null&&v<=1e12?v:null;};
+const basis=o=>lower(o.priceBasis)==="one-off"?"One-off":lower(o.priceBasis)||"Unspecified basis";
+export function unsupportedQuestion(question){
+ const s=lower(question);
+ // Do not let the classifier silently turn an unsupported filtered, predictive or write request into a different report.
+ return /\b(?:send|delete|remove|create|update|change|book|cancel|mark|edit|export|ignore|override|forecast|predict|probability|weighted|profit|margin|last year|last month|this year|next year|last week|next week|tomorrow|yesterday|between|before|after|excluding|except|only|per month|per year|how likely)\b/.test(s)||/\b(?:within|next|past|last|over|under)\s+\d+\s*(?:days?|weeks?|months?|years?)\b/.test(s);
+}
 export function parseQuestion(question){
  const q=clean(question).slice(0,300),s=q.toLowerCase();
- if(!q)return null;
+ if(!q||unsupportedQuestion(q))return null;
  if(/\b(?:send|delete|remove|create|update|change|book|cancel|mark|edit|export)\b/.test(s)&&!/\b(?:what|which|who|how|show|find|list|where)\b/.test(s))return null;
  // Rules only when the intent is unambiguous. More complex questions may be classified by the AI.
  const target=s.match(/£\s*(\d[\d,]*(?:\.\d+)?)\s*(k|m)?\b/);
@@ -49,7 +55,7 @@ export function businessReport(state,raw,today){
  const open=state.opportunities.filter(o=>validDeal(state,o)&&!closed(o));
  const sum=rows=>{let known=0,unknown=0,pence=0;for(const r of rows){if(r.value==null)unknown++;else{known++;pence+=Math.round(r.value*100);}}return {known,unknown,value:pence/100};};
  const order=(a,b)=>(b.value??-1)-(a.value??-1)||a.key.localeCompare(b.key);
- const dealRow=o=>make("opportunities:"+o.id,(o.stage||"Open")+" · "+(amount(o)===null?"Value unknown":currency(amount(o))+" recorded estimate"),{value:amount(o)});
+ const dealRow=o=>make("opportunities:"+o.id,(o.stage||"Open")+" · "+(amount(o)===null?"Value unknown":currency(amount(o))+" recorded estimate"),{value:amount(o),basis:basis(o)});
  const result={type:plan.type,today,heading:"",summary:"",notes:[],rows:[],total:0,metrics:null};
  if(plan.type==="pipeline"||plan.type==="target"||plan.type==="quotes"){
   let deals=open;
@@ -63,16 +69,16 @@ export function businessReport(state,raw,today){
    }return r;
   }).filter(Boolean);
   rows.sort(plan.type==="quotes"?(a,b)=>(b.age??-1)-(a.age??-1)||order(a,b):order);
-  const all=sum(rows);result.metrics=all;result.total=rows.length;
+  const all=sum(rows),groups=Object.entries(Object.groupBy(rows,r=>r.basis)).map(([basis,items])=>({basis,...sum(items)}));result.metrics={...all,groups};result.total=rows.length;
   if(plan.type==="target"){
-   const chosen=[];let pence=0;for(const r of rows){if(r.value===null||r.value<=0)continue;chosen.push(r);pence+=Math.round(r.value*100);if(pence>=Math.round(plan.target*100))break;}
-   result.rows=chosen;result.heading="Open opportunities against your target";result.metrics={...all,target:plan.target,selectedValue:pence/100,shortfall:Math.max(0,Math.round(plan.target*100)-pence)/100};
-   result.summary=chosen.length+" recorded open opportunities total "+currency(pence/100)+" against a "+currency(plan.target)+" target.";
-   result.notes.push("Largest recorded estimates first, not a prediction of win likelihood. Open values can include different commercial bases, including contract hire. Do not treat this as confirmed sales revenue.");
-  }else{result.rows=rows;result.heading=plan.type==="quotes"?"Outstanding quotations":"Open pipeline";result.summary=rows.length+" recorded open "+(plan.type==="quotes"?"quoted or negotiating deals":"opportunities")+". Known estimates total "+currency(all.value)+"; "+all.unknown+" values unknown.";}
-  result.notes.push("Values are recorded estimates, not guaranteed revenue or a weighted forecast. Unknown values are excluded from totals.");
+   const chosen=[];let pence=0;for(const r of rows){if(r.basis!=="One-off"||r.value===null||r.value<=0)continue;chosen.push(r);pence+=Math.round(r.value*100);if(pence>=Math.round(plan.target*100))break;}
+   result.rows=chosen;result.heading="Open opportunities against your target";result.metrics={...all,groups,target:plan.target,selectedValue:pence/100,shortfall:Math.max(0,Math.round(plan.target*100)-pence)/100};
+   result.summary=chosen.length+" recorded one-off opportunities total "+currency(pence/100)+" against a "+currency(plan.target)+" target.";
+   result.notes.push("Largest recorded one-off estimates first, not a prediction of win likelihood. Recurring and unspecified commercial bases are excluded from the target shortlist. Do not treat this as confirmed sales revenue.");
+  }else{result.rows=rows;result.heading=plan.type==="quotes"?"Outstanding quotations":"Open pipeline";result.summary=rows.length+" recorded open "+(plan.type==="quotes"?"quoted or negotiating deals":"opportunities")+". Known estimates are grouped by recorded price basis; "+all.unknown+" values unknown.";}
+  result.notes.push("Values are recorded estimates, not guaranteed revenue or a weighted forecast. Do not add different price bases together. Unknown values are excluded from totals.");
  }else if(plan.type==="today"||plan.type==="stock"){
-  const daily=dailyPlan(state,today),rows=plan.type==="today"?daily.now:daily.next.filter(r=>r.signalId?.startsWith("stock:"));
+  const daily=dailyPlan(state,today),rows=plan.type==="today"?daily.now:[...daily.next.filter(r=>r.signalId?.startsWith("stock:")),...[...daily.now,...daily.later].flatMap(t=>(t.hints||[]).filter(h=>h.id?.startsWith("stock:")).map(h=>({...h,signalId:h.id})))];
   result.rows=unique(rows.map(r=>r.kind==="task"?make("tasks:"+r.taskId,r.reason):r.opportunityId?make("opportunities:"+r.opportunityId,r.reason):null));
   result.heading=plan.type==="today"?"Today and overdue commitments":"Saved stock focus";result.total=result.rows.length;result.summary=result.total+" linked commercial "+(plan.type==="today"?"commitments":"stock-fit recommendations")+".";
   result.notes.push(plan.type==="today"?"Personal unlinked commitments remain in My Work.":"Screening only, not technical approval. Matches linked to an existing task may appear as task evidence in My Work.");
