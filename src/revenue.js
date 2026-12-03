@@ -26,14 +26,22 @@ export function priorities(state,today){
  for(const o of state.opportunities)if(!closedDeal(o))add(opps,o.companyId,o);
  const push=(row)=>rows.push(row);
  // One recommendation per underlying action or deal; don't count it as another task.
- for(const [cid,ts] of tasks)for(const t of ts){const due=date(t.dueDate);if(due&&due<=today)push({id:"task:"+t.id,rank:0,companyId:cid,taskId:t.id,title:t.title||"Follow-up",reason:(due<today?"Overdue since ":"Due today · ")+due,when:due,value:null});}
- for(const o of state.opportunities){if(closedDeal(o))continue;const stage=text(o.stage||o.status).toLowerCase(),age=days(o.quotedAt,today),linked=(tasks.get(o.companyId)||[]).filter(t=>t.opportunityId===o.id),scheduled=linked.some(t=>date(t.dueDate));if(scheduled)continue;
+ for(const [cid,ts] of tasks)for(const t of ts){if(!companies.has(cid))continue;const due=date(t.dueDate);if(due&&due<=today)push({id:"task:"+t.id,rank:0,companyId:cid,taskId:t.id,title:t.title||"Follow-up",reason:(due<today?"Overdue since ":"Due today · ")+due,when:due,value:null});}
+ for(const o of state.opportunities){if(closedDeal(o)||!companies.has(o.companyId))continue;const stage=text(o.stage||o.status).toLowerCase(),age=days(o.quotedAt,today),linked=(tasks.get(o.companyId)||[]).filter(t=>t.opportunityId===o.id),scheduled=linked.some(t=>date(t.dueDate));if(scheduled)continue;
  if(["quoted","negotiation"].includes(stage)&&age!==null&&age>=14)push({id:"quote:"+o.id,rank:1,companyId:o.companyId,opportunityId:o.id,title:"Review quotation",reason:age+" days since recorded issue date; no dated linked action.",when:date(o.quotedAt),value:amount(o)});
- else if(!linked.length&&!text(o.nextAction))push({id:"deal:"+o.id,rank:3,companyId:o.companyId,opportunityId:o.id,title:"Agree the next step",reason:(o.title||"Open opportunity")+" · no linked open action or recorded next step.",when:"",value:amount(o)});
+ else if(["quoted","negotiation"].includes(stage)&&age===null)push({id:"quote-date:"+o.id,rank:3,companyId:o.companyId,opportunityId:o.id,title:"Confirm quotation issue date",reason:"No valid issue date recorded; quotation age cannot be determined.",when:"",value:amount(o)});
+ else if(!scheduled&&!text(o.nextAction))push({id:"deal:"+o.id,rank:3,companyId:o.companyId,opportunityId:o.id,title:"Agree the next step",reason:(o.title||"Open opportunity")+" · no dated linked open action or recorded next step.",when:"",value:amount(o)});
  }
- for(const a of commercialAlerts(state,today)){if(!/^(contractEndDate|serviceDueDate|trainingReviewDate|dormant):/.test(a.id))continue;if((tasks.get(a.companyId)||[]).length)continue;push({id:a.id,rank:a.priority<=1?1:4,companyId:a.companyId,title:a.title,reason:a.reason,when:a.date,value:null});}
+ for(const a of commercialAlerts(state,today)){
+  if(!/^(contractEndDate|serviceDueDate|trainingReviewDate|dormant):/.test(a.id))continue;
+  const isDormant=a.id.startsWith("dormant:"),equipmentId=isDormant?"":a.id.slice(a.id.indexOf(":")+1);
+  const eq=equipmentId?state.equipment.find(e=>e.id===equipmentId&&e.companyId===a.companyId):null;
+  if(!isDormant&&!eq)continue;
+  if(isDormant&&(tasks.get(a.companyId)||[]).length)continue;
+  push({id:a.id,rank:a.priority<=1?1:4,companyId:a.companyId,equipmentId,siteId:eq?.siteId||"",title:a.title,reason:a.reason,when:a.date,value:null});
+ }
  for(const c of state.companies){if((tasks.get(c.id)||[]).length)continue;const recent=(acts.get(c.id)||[]).filter(a=>a.type==="market-signal"&&publicUrl(a.sourceUrl)&&days(a.observedDate,today)!==null&&days(a.observedDate,today)>=0&&days(a.observedDate,today)<=30).sort((a,b)=>b.observedDate.localeCompare(a.observedDate))[0];if(recent)push({id:"signal:"+recent.id,rank:2,companyId:c.id,title:"Investigate "+recent.signalType,reason:text(recent.description).slice(0,180)+" · evidence recorded "+recent.observedDate,when:recent.observedDate,value:null});else if(!text(c.recordType||c.type).toLowerCase().includes("customer")&&!(opps.get(c.id)||[]).length)push({id:"prospect:"+c.id,rank:5,companyId:c.id,title:"Qualify prospect",reason:"No open company task or opportunity; confirm need before quoting.",when:date(c.createdAt),value:null});}
- const seen=new Set();return rows.sort((a,b)=>a.rank-b.rank||(a.when||"9999").localeCompare(b.when||"9999")||(b.value??-1)-(a.value??-1)||a.id.localeCompare(b.id)).filter(r=>{const key=r.taskId?"task:"+r.taskId:r.opportunityId?"opp:"+r.opportunityId:r.companyId?"account:"+r.companyId:r.id;if(seen.has(key))return false;seen.add(key);return true;}).map(r=>({...r,companyName:name(companies.get(r.companyId))}));
+ const seen=new Set();return rows.sort((a,b)=>a.rank-b.rank||(a.when||"9999").localeCompare(b.when||"9999")||(b.value??-1)-(a.value??-1)||a.id.localeCompare(b.id)).filter(r=>{const key=r.taskId?"task:"+r.taskId:r.opportunityId?"opp:"+r.opportunityId:r.equipmentId?r.id:r.companyId?"account:"+r.companyId:r.id;if(seen.has(key))return false;seen.add(key);return true;}).map(r=>({...r,companyName:name(companies.get(r.companyId))}));
 }
 export function brief(state,cid,today){
  const c=state.companies.find(x=>x.id===cid);if(!c)return null;
