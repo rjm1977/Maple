@@ -19,7 +19,7 @@ export function dailyPlan(state,today,loop){
  const push=(group,r)=>{if(seen.has(r.key))return;seen.add(r.key);result[group].push(r);};
  for(const t of open){
   const due=date(t.dueDate),delta=due?days(today,due):null,kind=clean(t.eventType||t.category||t.type).toLowerCase(),visit=field.has(kind),appointment=Boolean(t.calendarEvent||visit);
-  const deal=deals.get(t.opportunityId),linked=deal?.companyId===t.companyId&&compatibleScope(state,t.companyId,t.siteId,deal.siteId)?deal:null;
+  const deal=deals.get(t.opportunityId),linked=deal&&deal.companyId===t.companyId&&compatibleScope(state,t.companyId,t.siteId,deal.siteId)?deal:null;
   const sid=t.siteId||linked?.siteId||"",time=t.allDay?"":clock(t.startTime||t.time),scopeIssue=!validSite(state,t.companyId,t.siteId)||Boolean(t.opportunityId&&!linked);
   const hints=loop.commitmentHints[t.id]||[];
   const status=delta===null?"No date":delta<0?"Overdue":delta===0?"Due today":"Upcoming";
@@ -35,7 +35,7 @@ export function dailyPlan(state,today,loop){
    const deal=deals.get(r.opportunityId),eq=state.equipment.find(e=>e.id===r.equipmentId&&e.companyId===r.companyId),act=state.activities.find(a=>a.id===r.sourceActivityId&&a.companyId===r.companyId),sid=r.siteId||deal?.siteId||eq?.siteId||act?.siteId||"";
    const rank=Number.isFinite(r.rank)?r.rank:90;
    result.counts.signals++;
-   push("next",{...r,key:"signal:"+r.id,kind:"signal",signalId:r.id,siteId:sid,...context(r.companyId,sid),rank,priority:2,status:"Suggested",date:date(r.when),opportunityId:deal?.companyId===r.companyId&&compatibleScope(state,r.companyId,sid,deal.siteId)?r.opportunityId:"",value:deal?.companyId===r.companyId&&compatibleScope(state,r.companyId,sid,deal.siteId)?amount(deal):null,hints:[]});
+   push("next",{...r,key:"signal:"+r.id,kind:"signal",signalId:r.id,siteId:sid,...context(r.companyId,sid),rank,priority:2,status:"Suggested",date:date(r.when),opportunityId:deal&&deal.companyId===r.companyId&&compatibleScope(state,r.companyId,sid,deal.siteId)?r.opportunityId:"",value:deal&&deal.companyId===r.companyId&&compatibleScope(state,r.companyId,sid,deal.siteId)?amount(deal):null,hints:[]});
   }
  }
  for(const a of state.activities){
