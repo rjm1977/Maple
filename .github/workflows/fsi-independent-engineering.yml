@@ -1,0 +1,55 @@
+name: FSI independent engineering
+on:
+  push:
+    branches: [test/fsi-engineering]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: fsi-engineering-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  regression:
+    name: Existing regressions and packaging
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: npm ci --no-audit --no-fund
+      - name: Full regression suite without hosted integrations
+        run: node scripts/package-vercel-preview.mjs
+  database:
+    name: Real embedded PostgreSQL and recovery
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: npm ci --no-audit --no-fund
+      - name: Relational integrity and independent recovery
+        run: node scripts/relational-lab.mjs
+  browser:
+    name: Chromium with isolated fixtures
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: npm ci --no-audit --no-fund
+      - name: Real browser, deterministic simulated AI and in-memory storage
+        env:
+          VERCEL_ENV: preview
+        run: node scripts/browser-workspace-smoke.mjs

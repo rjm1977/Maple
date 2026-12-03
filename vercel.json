@@ -15,5 +15,10 @@
     "api/radar-ai360.js": {
       "maxDuration": 20
     }
+  },
+  "git": {
+    "deploymentEnabled": {
+      "test/fsi-engineering": false
+    }
   }
 }
