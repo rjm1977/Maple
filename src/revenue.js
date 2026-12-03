@@ -1,12 +1,12 @@
 // Revenue intelligence: deterministic, transparent and free. No network calls.
-import {commercialAlerts,closedDeal,closedTask,validDate} from "./intelligence.js";
+import {commercialAlerts,closedDeal,closedTask,validDate,compatibleScope,knownEstimate} from "./intelligence.js";
 export const signalTypes=["Expansion / new site","Recruitment","Planning application","Tender / procurement","Contract award","Competitor / supplier change","Referral","Customer stated requirement","Other"];
 export const decisionReasons=["Price","Specification / fit","Availability / lead time","Existing supplier relationship","Service / support","Finance / terms","Project cancelled / postponed","Competitor selected","Customer relationship","Other","Not confirmed"];
 const text=v=>String(v??"").trim();
 const date=v=>typeof v==="string"&&validDate(v.slice(0,10))?v.slice(0,10):"";
 const days=(a,b)=>date(a)&&date(b)?Math.round((Date.parse(b)-Date.parse(a))/86400000):null;
 const name=c=>c?.name||c?.companyName||"Company";
-const amount=o=>o&&o.estimateKnown!==false&&o.value!==null&&o.value!==undefined&&String(o.value).trim()!==""&&Number.isFinite(Number(o.value))&&Number(o.value)>=0&&(Number(o.value)>0||o.estimateKnown===true)?Number(o.value):null;
+const amount=knownEstimate;
 export function publicUrl(v){try{const u=new URL(v);return ["https:","http:"].includes(u.protocol)&&!u.username&&!u.password?u.href:"";}catch{return "";}}
 export function searchLinks(term,area){
  const query=(suffix)=>"https://www.google.com/search?q="+encodeURIComponent([text(term),text(area),suffix].filter(Boolean).join(" "));
@@ -29,7 +29,7 @@ export function priorities(state,today){
  for(const [cid,ts] of tasks)for(const t of ts){if(!companies.has(cid))continue;const due=date(t.dueDate);if(due&&due<=today)push({id:"task:"+t.id,rank:0,companyId:cid,taskId:t.id,title:t.title||"Follow-up",reason:(due<today?"Overdue since ":"Due today · ")+due,when:due,value:null});}
  for(const o of state.opportunities){
   if(closedDeal(o)||!companies.has(o.companyId))continue;
-  const stage=text(o.stage||o.status).toLowerCase(),age=days(o.quotedAt,today),linked=(tasks.get(o.companyId)||[]).filter(t=>t.opportunityId===o.id),scheduled=linked.filter(t=>date(t.dueDate)).sort((a,b)=>a.dueDate.localeCompare(b.dueDate)),soon=scheduled.some(t=>days(today,date(t.dueDate))<=14);
+  const stage=text(o.stage||o.status).toLowerCase(),age=days(o.quotedAt,today),linked=(tasks.get(o.companyId)||[]).filter(t=>t.opportunityId===o.id&&compatibleScope(state,o.companyId,t.siteId,o.siteId)),scheduled=linked.filter(t=>validDate(t.dueDate)).sort((a,b)=>a.dueDate.localeCompare(b.dueDate)),soon=scheduled.some(t=>days(today,date(t.dueDate))<=14);
   const quoted=["quoted","negotiation"].includes(stage),base={companyId:o.companyId,opportunityId:o.id,siteId:o.siteId||"",value:amount(o)};
   if(quoted&&(age===null||age<0))push({...base,id:"quote-date:"+o.id,rank:3,title:"Confirm quotation issue date",reason:age<0?"Recorded quotation issue date is in the future; verify it.":"No valid issue date recorded; quotation age cannot be determined.",when:""});
   else if(quoted&&age>=14&&!soon)push({...base,id:"quote:"+o.id,rank:1,title:scheduled.length?"Review quotation follow-up timing":"Review quotation",reason:age+" days since recorded issue date; "+(scheduled.length?"next linked action is "+date(scheduled[0].dueDate)+". Review the timing, not a duplicate task.":"no dated linked action."),when:date(o.quotedAt),reviewTiming:scheduled.length>0,linkedTaskId:scheduled[0]?.id||""});
