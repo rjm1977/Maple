@@ -6,11 +6,14 @@ if(process.env.VERCEL_ENV==="production"){
  throw new Error("This source recovery and Company 360 build are Preview only; do not promote.");
 }
 // A preview is not considered buildable until its regression suite passes in real Node.
-for(const file of ["src/crm.js","src/revenue.js","src/commercial-loop.js","src/radar.js","src/capture-plan.js","src/api/assistant.js","src/daily-plan.js","src/intelligence.js","src/commercial-memory.js","src/api/memory.js","src/api/state.js"]){
+for(const file of ["src/crm.js","src/revenue.js","src/commercial-loop.js","src/radar.js","src/capture-plan.js","src/api/assistant.js","src/daily-plan.js","src/intelligence.js","src/commercial-memory.js","src/api/memory.js","src/api/state.js","src/stock-workspace.js","src/api/stock-workspace.js","src/intelligence-lab.js"]){
  execFileSync(process.execPath,["--check",file],{stdio:"inherit"});
 }
-execFileSync(process.execPath,["--test","tests/commercial-integrity.test.mjs","tests/brain-priorities.test.mjs","tests/brain-audit-fixes.test.mjs","tests/intelligent-capture.test.mjs","tests/capture-hardening.test.mjs","tests/daily-plan.test.mjs","tests/daily-hardening.test.mjs","tests/connected-memory.test.mjs","tests/connected-workflow.test.mjs"],{stdio:"inherit"});
-if(process.env.VERCEL_ENV==="preview"&&["feature/fsi-connected-memory","feature/fsi-connected-workflow-audit"].includes(process.env.VERCEL_GIT_COMMIT_REF))execFileSync(process.execPath,["scripts/cloud-memory-smoke.mjs"],{stdio:"inherit"});
+execFileSync(process.execPath,["--test","tests/commercial-integrity.test.mjs","tests/brain-priorities.test.mjs","tests/brain-audit-fixes.test.mjs","tests/intelligent-capture.test.mjs","tests/capture-hardening.test.mjs","tests/daily-plan.test.mjs","tests/daily-hardening.test.mjs","tests/connected-memory.test.mjs","tests/connected-workflow.test.mjs","tests/stock-workspace.test.mjs"],{stdio:"inherit"});
+if(process.env.VERCEL_ENV==="preview"&&["feature/fsi-connected-memory","feature/fsi-connected-workflow-audit","feature/fsi-consolidated-workspace"].includes(process.env.VERCEL_GIT_COMMIT_REF))execFileSync(process.execPath,["scripts/cloud-memory-smoke.mjs"],{stdio:"inherit"});
+if(process.env.VERCEL_ENV==="preview"&&process.env.VERCEL_GIT_COMMIT_REF==="feature/fsi-consolidated-workspace"){
+ for(const smoke of ["scripts/live-ai-smoke.mjs","scripts/browser-workspace-smoke.mjs"]){try{execFileSync(process.execPath,[smoke],{stdio:"inherit",timeout:180000});}catch(e){console.error("FSI OPTIONAL SMOKE FAILED: "+smoke+" ("+(e.status??e.code??"unknown")+")");}}
+}
 const src=new URL("../src/",import.meta.url),dist=new URL("../dist/",import.meta.url);
 const names=readdirSync(src,{withFileTypes:true}).filter(f=>f.isFile()&&basename(f.name)===f.name&&/^[a-z0-9][a-z0-9.-]*$/.test(f.name)&&[".js",".css",".html"].includes(extname(f.name))).map(f=>f.name);
 if(!["index.html","crm.js","service-coverage.js","account-locations.js","road.html"].every(x=>names.includes(x)))throw new Error("Missing required FSI Preview assets.");
