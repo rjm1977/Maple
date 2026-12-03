@@ -1,0 +1,11 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {simpleCaptureBundle} from "../src/capture-bundle.js";
+const a={id:"n",companyId:"a",siteId:"s",notes:"Needs lithium contract hire. Call on 2027-01-12."};
+const raw=[{kind:"opportunity",title:"Lithium contract hire",evidence:"Needs lithium contract hire",dueDate:""},{kind:"task",title:"Call customer",evidence:"Call on 2027-01-12",dueDate:"2027-01-12"}];
+const fresh=()=>({companies:[{id:"a",name:"Example"}],sites:[{id:"s",companyId:"a"}],contacts:[],equipment:[],activities:[{...a}],tasks:[],opportunities:[],settings:{}});
+test("explicit single pair approval plans linked records without mutating state",()=>{const s=fresh(),before=JSON.stringify(s),r=simpleCaptureBundle(s,s.activities[0],raw);assert.equal(r.length,2);assert.equal(r[1].link,"new:"+r[0].key);assert.equal(JSON.stringify(s),before);});
+test("an existing open opportunity prevents inferred linking",()=>{const s=fresh();s.opportunities.push({id:"q",companyId:"a",siteId:"s",stage:"Quoted"});assert.equal(simpleCaptureBundle(s,s.activities[0],raw),null);});
+test("an open existing commitment requires individual review",()=>{const s=fresh();s.tasks.push({id:"t",companyId:"a",status:"open"});assert.equal(simpleCaptureBundle(s,s.activities[0],raw),null);});
+test("relative or missing date never qualifies",()=>{const s=fresh();assert.equal(simpleCaptureBundle(s,s.activities[0],[raw[0],{...raw[1],dueDate:""}]),null);});
+test("different company or depot and reviewed source rejected",()=>{for(const patch of [{siteId:"foreign"},{aiReviewedAt:"2026-12-01"},{opportunityId:"q"}]){const s=fresh();Object.assign(s.activities[0],patch);assert.equal(simpleCaptureBundle(s,s.activities[0],raw),null);}});
