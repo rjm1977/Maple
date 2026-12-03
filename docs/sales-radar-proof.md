@@ -1,9 +1,10 @@
-# Sales Radar proof
+# Sales Radar proof v2
 
-Open `/sales-proof.html` on the protected Preview. No live CRM, Vercel Blob, Gmail or AI connection is used. Strict content policy blocks outbound fetches. The only records are fictional; writes and drafts live in the current browser tab and survive reload. Reset restores the example.
+Open `/sales-proof.html` in protected Vercel Preview. The one fictional account stays isolated from the live and regular Preview CRMs. The test endpoint uses the existing CRM’s private, version-checked Blob handler, on a separate path. No email, AI or external calls are initiated. Site maps reuse the existing map library and display fictional site pins.
 
-The screen starts with 20 stable arms: only Live quotes, Quotes to chase, and Promises due today have been wired for this proof. All three derive from the same quoted opportunity and next action. The remaining arms are labelled not wired, not counted as zero.
-
-The Sales Radar leads to the same-screen list, site-scoped Company 360, selected service or exact issued quote, and call outcome. Company 360 reuses the existing service-coverage logic and CRM record fields. On save, the local adapter stores one outcome, completes the previous action and creates a linked follow-up in one write. The original quote snapshot stays the same. Back returns to the filtered worklist with the original record in view. This is a proof-only adapter; no production quote or account workflow is replaced.
-
-Validation: `VERCEL_ENV=preview node scripts/package-vercel-preview.mjs`, then run `node scripts/sales-proof-smoke.cjs` with Playwright and Chromium installed. It checks desktop and mobile, reload, idempotent outcome saves, quote immutability, link scope, browser Back and no requests to CRM or external services.
+- The Radar opens a chase directly on the saved quote, with the buyer, a fictional phone number and the most recent relevant call note. Live quotes still opens a list.
+- New enquiry opens one short form. It uses the same fictional company, a site selected by the seller, one opportunity, one history note and one follow-up in a single save.
+- Company 360 has a separate site-map view. Pick a pin to see the seven arms for that depot. Unknown coverage remains unknown. The example map is not for navigation.
+- A call outcome closes the old chase and writes one outcome and one new follow-up. The empty chase list explains where the deal went and when the new action is due. Quotes remain open and their issued values unchanged.
+- Drafts live in the current tab. Confirmed shared saves appear on another browser after opening or refreshing the same Preview. If the shared endpoint is unavailable, the screen says so and offers `?local=1` as an explicit single-tab fallback. It does not silently report a local note as shared.
+- Validation: build with `VERCEL_ENV=preview node scripts/package-vercel-preview.mjs` and run `node scripts/sales-proof-smoke.cjs` plus `node scripts/sales-radar-v2-smoke.cjs` with Playwright Chromium and Leaflet installed. The v2 test runs the real version-checked handler over an isolated test store and uses fake map tiles. Production is explicitly disabled in both the build and the proof route.

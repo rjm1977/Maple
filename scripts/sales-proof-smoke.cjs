@@ -7,7 +7,7 @@ const serving=http.createServer((req,res)=>{
  const pathname=new URL(req.url,"http://localhost").pathname,p=path.join(root,path.basename(pathname));
  try{res.setHeader("Content-Type",mime[path.extname(p)]||"text/plain");res.end(fs.readFileSync(p));}catch{res.writeHead(404);res.end();}
 });
-const key="fsi-sales-radar-proof-v1";
+const key="fsi-sales-radar-proof-v2";
 (async()=>{let b;try{
  const model=await import("../src/sales-proof-state.js");
  const sample=model.makeExample("2026-12-03"),input={id:"idempotent-proof-example",note:"Call completed",action:"Follow up",date:"2026-12-04"};
@@ -21,9 +21,9 @@ const key="fsi-sales-radar-proof-v1";
  const errors=[],operations=[];page.on("pageerror",e=>errors.push(e.message));page.on("request",r=>{if(!r.url().startsWith(origin+"/")||r.url().includes("/api/")||r.method()!=="GET")operations.push(r.url());});
  const getState=()=>page.evaluate(key=>JSON.parse(sessionStorage.getItem(key)),key);
  const heading=label=>page.getByRole("heading",{name:label,exact:true,level:1}).waitFor();
- await page.goto(origin+"/sales-proof.html");await heading("What’s in play?");
+ await page.goto(origin+"/sales-proof.html?local=1");await heading("What’s in play?");
  assert.equal(await page.locator(".arm-row").count(),20);
- assert.equal(await page.locator("a.arm-row").count(),3);
+ assert.equal(await page.locator("a.arm-row").count(),4);
  assert.equal((await getState()).companies.length,1);
  if(process.env.FSI_FLOW_RADAR)await page.screenshot({path:process.env.FSI_FLOW_RADAR,fullPage:true});
  await page.getByRole("link",{name:/Live quotes/,exact:false}).filter({has:page.locator("b")}).click();
