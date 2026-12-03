@@ -1,20 +1,21 @@
+import {evidenceFor,trackedTask} from "./radar-intelligence.js";
 import {mountAccountMap,removeAccountMap} from "./account-map.js";
 import {coverageModel,coverageLocations,coverageStatuses,coverageArms} from "./service-coverage.js";
-import {mainKey,draftKey,ids,exampleDate,todayKey,makeExample,snapshot,linkedTask,proofQuotes,applyQuoteOutcome,proofEnquiries,applyEnquiry,saveExample} from "./sales-proof-state.js";
+import {mainKey,draftKey,ids,exampleDate,todayKey,makeExample,snapshot,linkedTask,proofQuotes,applyQuoteOutcome,proofEnquiries,applyEnquiry,saveExample,make360Example,applySalesConversation} from "./sales-proof-state.js";
 const $=s=>document.querySelector(s);
 const escape=s=>String(s??"").replace(/[&<>"']/g,x=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[x]);
 const dt=d=>d?new Intl.DateTimeFormat("en-GB",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"}).format(new Date(d+"T12:00:00Z")):"No date";
 const money=x=>new Intl.NumberFormat("en-GB",{style:"currency",currency:"GBP"}).format(x);
 const date=todayKey();
-const headings={"new-enquiries":"New enquiries","live-quotes":"Live quotes","quotes-to-chase":"Quotes to chase","due-today":"Promises due today"};
+const headings={"new-enquiries":"New enquiries","prospect-calls":"Prospects to call","live-quotes":"Live quotes","quotes-to-chase":"Quotes to chase","due-today":"Promises due today"};
 const groups=[
- ["FIND","#find","01",[["New enquiries","new-enquiries"],["Prospects to call"],["Dormant customers"],["Tenders & referrals"],["Confirmed cross-sell"]]],
+ ["FIND","#find","01",[["New enquiries","new-enquiries"],["Prospects to call","prospect-calls"],["Dormant customers"],["Tenders & referrals"],["Confirmed cross-sell"]]],
  ["MOVE","#move","02",[["Surveys & demos"],["Ready to quote"],["Live quotes","live-quotes"],["Quotes to chase","quotes-to-chase"],["Decisions due"]]],
  ["DELIVER & RETAIN","#deliver","03",[["Orders in preparation"],["Delivery & handover"],["Hire renewals"],["Service & LOLER"],["Training reviews"]]],
  ["KEEP PROMISES","#promises","04",[["Promises due today","due-today"],["Overdue commitments"],["Replies to handle"],["Deals without a next step"],["Missing facts"]]]
 ];
-const local=new URLSearchParams(location.search).get("local")==="1",enquiryDraftKey=mainKey+":enquiry-v2";
-let state=makeExample(date),available=true,error="",flash="",focusQuote=false,version=null,warning="",busy=false;
+const endpoint="/api/radar-ai360",conversationKey="fsi-360-conversation-v3:", local=new URLSearchParams(location.search).get("local")==="1",enquiryDraftKey=mainKey+":enquiry-v2";
+let source="",state=local?makeExample(date):make360Example(date),available=true,error="",flash="",focusQuote=false,version=null,warning="",busy=false;
 let listPrefs={};
 try{
  listPrefs=JSON.parse(sessionStorage.getItem(mainKey+":lists")||"{}");
@@ -22,22 +23,23 @@ try{
 }catch{if(local){available=false;warning="This browser blocks storage. You can look around, but changes won’t save.";}}
 if(!local){
  try{
-  const res=await fetch("/api/radar-proof",{cache:"no-store"}),payload=await res.json();
+  const res=await fetch(endpoint,{cache:"no-store"}),payload=await res.json();
   if(!res.ok||payload.state?.companies?.[0]?.id!==ids.company)throw Error(payload.error||"Shared saves aren’t available right now.");
-  state=payload.state;version=payload.version;
+  state=payload.state;version=payload.version;source=payload.storage;
  }catch(e){available=false;warning=e.message||"Shared saves aren’t available right now.";}
 }
-$("#proof-storage").textContent=local?"This tab only · reload keeps this example":available?"Shared test workspace · fictional records only":"Shared save unavailable";
+$("#proof-storage").textContent=local?"This tab only · reload keeps this example":available?(source==="postgres"?"Shared Postgres · fictional records only":"Shared private cloud storage · fictional records only"):"Shared save unavailable";
 $("#reset-proof").hidden=!local;
 $("#proof-refresh").hidden=local;$("#proof-refresh").addEventListener("click",()=>{if(!busy)location.reload();});
 async function persist(kind,draft){
  const apply=kind==="enquiry"?applyEnquiry:(s,d,t)=>applyQuoteOutcome(s,ids.quote,d,t);
  if(local){state=saveExample(sessionStorage,state,apply(state,draft,date));return;}
- const res=await fetch("/api/radar-proof",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind,draft,version})});
+ const res=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind,draft,version})});
  const payload=await res.json().catch(()=>({}));
  if(!res.ok||payload.state?.companies?.[0]?.id!==ids.company)throw Error(payload.error||"The save wasn’t confirmed. Your draft is still here.");
- state=payload.state;version=payload.version;
+ state=payload.state;version=payload.version;source=payload.storage;
 }
+const prospects=()=>state.tasks.filter(t=>t.siteId===ids.neath&&t.status==="open"&&t.opportunityId==="proof-care-prospect");
 const q=()=>snapshot(state,ids.quote);
 const customer=()=>state.companies.find(x=>x.id===ids.company);
 const namedSite=id=>state.sites.find(s=>s.id===id&&s.companyId===ids.company);
@@ -46,7 +48,7 @@ const lastOutcome=()=>state.activities.find(a=>a.quoteId===ids.quote);
 const mode=()=>{
  const [view,lane,site,arm,record]=location.hash.slice(1).split("/");
  const validLane=Object.hasOwn(headings,lane)?lane:"live-quotes";
- return {view:["list","company","arm","quote","outcome","sites","enquiry","enquiry-detail"].includes(view)?view:"radar",lane:validLane,
+ return {view:["list","company","arm","quote","outcome","sites","enquiry","enquiry-detail","conversation","evidence","site-deals"].includes(view)?view:"radar",lane:validLane,
   site:site==="all"?"all":namedSite(site)?.id||ids.swansea,arm:coverageArms.some(a=>a.id===arm)?arm:"hire",record:proofEnquiries(state).find(x=>x.id===record)};
 };
 const h=(view,lane,site,arm,record)=>"#"+[view,lane,site,arm,record].filter(Boolean).join("/");
@@ -57,7 +59,8 @@ function routeCrumbs(m){
  const a=[["Radar","#radar"]];
  if(m.view!=="radar"&&m.view!=="enquiry")a.push([headings[m.lane],h("list",m.lane)]);
  if(m.view==="enquiry")a.push(["New enquiry",h("enquiry","new-enquiries")]);
- if(["company","arm","quote","outcome","sites","enquiry-detail"].includes(m.view))a.push([customer().name,h("company",m.lane,m.site)]);
+ if(["company","arm","quote","outcome","sites","enquiry-detail","conversation","evidence","site-deals"].includes(m.view))a.push([customer().name,h("company",m.lane,m.site)]);
+ if(["conversation","evidence","site-deals"].includes(m.view))a.push([m.view==="conversation"?"Log conversation":m.view==="site-deals"?"Enquiries & quotes":"People & history",h(m.view,m.lane,m.site)]);
  if(m.view==="sites")a.push(["Sites & directions",h("sites",m.lane,m.site)]);
  if(m.view==="enquiry-detail")a.push([m.record?.title||"Enquiry",h("enquiry-detail",m.lane,m.site,m.arm,m.record?.id)]);
  if(m.view==="arm")a.push([coverageArms.find(x=>x.id===m.arm).title,h("arm",m.lane,m.site,m.arm)]);
@@ -68,8 +71,8 @@ function routeCrumbs(m){
 function radar(){
  const main=proofQuotes(state),chases=proofQuotes(state,"quotes-to-chase"),next=q()&&linkedTask(state,q());
  const radarSlots=groups.map(([group,unused,num,items],i)=>'<section class="radar-bank bank-'+i+'"><header><span>'+num+'</span><h2>'+group+'</h2></header>'+items.map(([name,slug])=>{
-  const c=slug==="new-enquiries"?proofEnquiries(state).length:slug?proofQuotes(state,slug).length:null;
-  return slug?'<a class="arm-row '+(c?"lit":"")+'" href="'+h("list",slug)+'"><i aria-hidden="true"></i><span>'+name+'</span><b aria-label="'+c+' records">'+c+'</b></a>':'<div class="arm-row dormant"><i aria-hidden="true"></i><span>'+name+'</span><span class="visually-hidden">Not included in this proof</span><b aria-hidden="true">—</b></div>';
+  const c=slug==="prospect-calls"?(local?null:prospects().filter(t=>t.dueDate<=date).length):slug==="new-enquiries"?proofEnquiries(state).length:slug?proofQuotes(state,slug).length:null;
+  return c!==null?'<a class="arm-row '+(c?"lit":"")+'" href="'+h("list",slug)+'"><i aria-hidden="true"></i><span>'+name+'</span><b aria-label="'+c+' records">'+c+'</b></a>':'<div class="arm-row dormant"><i aria-hidden="true"></i><span>'+name+'</span><span class="visually-hidden">Not included in this proof</span><b aria-hidden="true">—</b></div>';
  }).join("")+'</section>').join("");
  return title("01 / SALES RADAR","What’s in play?","Choose an arm. Then deal with one thing at a time.",action("＋ New enquiry",h("enquiry","new-enquiries"),"button primary"))
  +'<div class="radar-machine"><svg class="radar-wires" viewBox="0 0 1000 500" preserveAspectRatio="none" aria-hidden="true"><path d="M500 250L210 132M500 250L790 132M500 250L210 375M500 250L790 375"/></svg>'+radarSlots+'<div class="radar-core"><div class="radar-disc"><div><strong>'+main.length+'</strong><small>LIVE QUOTE</small></div></div><p>'+(chases.length?"One promise needs attention":next?"Next action recorded":"Nothing due in this example")+'</p>'+(
@@ -78,6 +81,11 @@ function radar(){
 }
 function filterRows(m){
  const search=(listPrefs[m.lane]?.search||"").trim().toLowerCase();
+ if(m.lane==="prospect-calls"){
+  const rows=prospects().filter(t=>t.dueDate<=date&&[t.title,namedSite(t.siteId).name,customer().name].join(" ").toLowerCase().includes(search));
+  $("#quote-rows").innerHTML=rows.map(t=>'<li><a class="list-row" href="'+h("company",m.lane,t.siteId)+'"><span class="list-main"><b>'+escape(t.title)+'</b><small>'+escape(namedSite(t.siteId).name)+'</small></span><span>'+escape(dt(t.dueDate))+'</span><span>Open Company 360</span></a></li>').join("")||'<li class="empty">No prospect calls due now. A deferred call still lives in Company 360.</li>';
+  $("#list-count").textContent=rows.length+" due";return;
+ }
  if(m.lane==="new-enquiries"){
   const enquiries=proofEnquiries(state).filter(r=>[r.title,namedSite(r.siteId)?.name,customer().name].join(" ").toLowerCase().includes(search));
   $("#quote-rows").innerHTML=enquiries.length?enquiries.map(r=>'<li><a class="list-row" href="'+h("enquiry-detail",m.lane,r.siteId,"hire",r.id)+'"><span class="list-main"><b>'+escape(r.title)+'</b><small>'+escape(namedSite(r.siteId)?.name)+'</small></span><span>Prospecting</span><span class="list-open">Open enquiry</span></a></li>').join(""):'<li class="empty">No enquiries match this list. Use New enquiry to add a fictional request.</li>';
@@ -92,6 +100,8 @@ function filterRows(m){
  $("#list-count").textContent=records.length===1?"1 matching quote":records.length+" matching quotes";
 }
 function list(m){
+ if(m.lane==="prospect-calls")return title("02 / FIND","Prospects to call","Follow-ups for requirements that are not yet a quote.",action("Open Neath 360",h("company",m.lane,ids.neath),"button ghost"))+'<section class="panel worklist"><div class="worklist-tools"><label for="filter-quotes">Find a follow-up</label><input id="filter-quotes" type="search" value="'+escape(listPrefs[m.lane]?.search||"")+'"><span id="list-count" role="status"></span></div><ul id="quote-rows"></ul></section>';
+
  if(m.lane==="new-enquiries")return title("02 / WORKLIST","New enquiries","Requests logged against the fictional account.",action("＋ New enquiry",h("enquiry",m.lane),"button primary"))+'<section class="panel worklist"><div class="worklist-tools"><label for="filter-quotes">Find an enquiry</label><input id="filter-quotes" type="search" value="'+escape(listPrefs[m.lane]?.search||"")+'" placeholder="Try Swansea"><span id="list-count" role="status"></span></div><ul id="quote-rows"></ul></section>';
  const note=m.lane==="live-quotes"?"Only recorded issued quotes on open deals. This proof uses a fictional issued quote.":m.lane==="quotes-to-chase"?"Issued quotes with a follow-up due today or overdue.":"Recorded commitments due today for this quote.";
  return title("02 / WORKLIST",headings[m.lane],note)
@@ -105,6 +115,7 @@ function company(m){
  const pills=[{id:"all",name:"All sites"},...model.sites].map(s=>'<a class="pill" '+(s.id===m.site?'aria-current="true"':'')+' href="'+h("company",m.lane,s.id)+'">'+escape(s.name)+'</a>').join("");
  return title("03 / COMPANY 360",customer().name,selected+" · "+model.equipment.length+" recorded "+(model.equipment.length===1?"truck":"trucks"),action("Back to "+headings[m.lane],h("list",m.lane),"button ghost"))
  +'<nav class="pills" aria-label="Choose a site">'+pills+action("Sites & directions",h("sites",m.lane,m.site),"pill")+'</nav>'
+ + (!local?brainStrip(m):'')
  + (row?'<article class="next-strip"><div><div class="eyebrow">IN PLAY · HIRE</div><h2>'+escape(row.title)+'</h2><p>'+escape(next?next.title+" · "+dt(next.dueDate):"No next action recorded")+'</p></div>'+action("Open V"+row.version+" quote",h("quote",m.lane,ids.swansea),"button primary")+'</article>':'')
  +'<div class="seven"><svg viewBox="0 0 300 300" preserveAspectRatio="none" aria-hidden="true"><path d="M150 150L50 50M150 150L150 50M150 150L250 50M150 150L250 150M150 150L250 250M150 150L150 250M150 150L50 250"/></svg><div class="service-centre"><span>SELECTED LOCATION</span><b>'+escape(selected)+'</b><small>'+escape(model.main?.name||"")+'</small></div>'+armHtml+'</div>';
 }
@@ -147,11 +158,11 @@ function getForm(){
  return {id:$("#outcome-form").dataset.id,quoteId:ids.quote,result:$("#outcome-result").value,note:$("#outcome-note").value,action:$("#outcome-action").value,date:$("#outcome-date").value};
 }
 function locationPage(m){
- const locs=coverageLocations(state,customer()),pins=locs.filter(x=>Number.isFinite(Number(x.record.lat))&&Number.isFinite(Number(x.record.lng))&&x.record.lat!==undefined&&x.record.lng!==undefined);
+ const locs=coverageLocations(state,customer()),fleet=state.equipment.filter(e=>m.site==="all"||e.siteId===m.site),pins=locs.filter(x=>Number.isFinite(Number(x.record.lat))&&Number.isFinite(Number(x.record.lng))&&x.record.lat!==undefined&&x.record.lng!==undefined);
  const base=(view,sid)=>h(view,m.lane,sid);
  const plot='<div class="coverage-plot" aria-label="Illustrative site positions">'+pins.map((l,i)=>'<a class="proof-pin proof-pin-'+i+'" href="'+base("company",l.id)+'" aria-label="Open '+escape(l.label)+'">'+l.number+'</a>').join("")+'<span>Fictional map pins · not for navigation</span></div>';
  return title("04 / DEPOTS","Sites & directions",customer().name+" · Example locations · not for navigation",action("Back to company",base("company",m.site),"button ghost"))
- +'<section class="panel sheet"><div id="proof-account-map">'+plot+'<div class="coverage-map-live" aria-hidden="true" hidden inert></div></div><ul class="proof-site-list">'+locs.filter(l=>l.id).map(l=>'<li>'+action(l.number+" · "+l.label,base("company",l.id),"crumb")+'<span>'+l.count+' recorded trucks</span></li>').join("")+'</ul></section>';
+ +'<section class="panel sheet"><div id="proof-account-map">'+plot+'<div class="coverage-map-live" aria-hidden="true" hidden inert></div></div><ul class="proof-site-list">'+locs.filter(l=>l.id).map(l=>'<li>'+action(l.number+" · "+l.label,base("company",l.id),"crumb")+'<span>'+l.count+' recorded trucks</span></li>').join("")+'</ul><h2>Recorded fleet</h2><ul class="site-evidence">'+fleet.map(e=>'<li>'+escape(e.model)+' · '+escape(namedSite(e.siteId)?.name)+'</li>').join('')+'</ul></section>';
 }
 function readEnquiryDraft(){try{const d=JSON.parse(sessionStorage.getItem(enquiryDraftKey)||"null");return d&&!state.activities.some(x=>x.id===d.id)?d:null;}catch{return null;}}
 function enquiry(){
@@ -171,6 +182,67 @@ function enquiryDetails(m){
  +'<section class="panel sheet"><div class="eyebrow">PROSPECTING · FICTIONAL</div><h2>Customer request</h2><p>'+escape(d.notes)+'</p><h3>Next action</h3><p>'+escape(t?t.title+" · "+dt(t.dueDate):"Not recorded")+'</p>'+action("Open Company 360",h("company",m.lane,d.siteId),"button primary")+'</section>';
 }
 function getEnquiry(){return {id:$("#enquiry-form").dataset.id,title:$("#enquiry-title").value,siteId:$("#enquiry-site").value,note:$("#enquiry-note").value,date:$("#enquiry-date").value};}
+function brainStrip(m){
+ if(m.site==="all")return '<section class="next-strip"><div><div class="eyebrow">NEXT MOVE</div><h2>Choose a depot for its call brief</h2><p>Hunting and live quotes stay separate by location.</p></div></section>';
+ const t=trackedTask(state,m.site);
+ return '<section class="next-strip ai-strip"><div><div class="eyebrow">NEXT MOVE · SITE BRIEF</div><h2>'+escape(t?.title||"No next move recorded")+'</h2><p>'+escape(t?"Due "+dt(t.dueDate)+" · from the saved follow-up":"Check this site’s recorded history.")+'</p><div id="ai-slot" aria-live="polite"></div><div class="ai-links">'+action("People & history",h("evidence",m.lane,m.site),"crumb")+action("Sites & fleet",h("sites",m.lane,m.site),"crumb")+action("Enquiries & quotes",h("site-deals",m.lane,m.site),"crumb")+'</div></div><div class="ai-links"><button data-ai="brief" class="button ghost" '+(!available?"disabled":"")+'>Prepare with AI</button>'+action("Log conversation",h("conversation",m.lane,m.site),"button primary")+'</div></section>';
+}
+function historyView(m){
+ const records=evidenceFor(state,m.site),contacts=state.contacts.filter(x=>x.siteId===m.site);
+ return title("04 / PEOPLE & HISTORY",namedSite(m.site)?.name||customer().name,"Evidence for this depot only.",action("Back to Company 360",h("company",m.lane,m.site),"button ghost"))+
+ '<section class="panel sheet"><h2>People</h2>'+contacts.map(c=>'<p>'+escape(c.name+" · "+c.jobTitle)+'</p>').join("")+'<h2>Recorded evidence</h2><ul class="site-evidence">'+records.map(r=>'<li><b>'+escape(r.label)+'</b><p>'+escape(r.text)+'</p></li>').join("")+'</ul></section>';
+}
+function siteDeals(m){
+ const site=namedSite(m.site),rows=state.opportunities.filter(o=>o.siteId===m.site&&o.status==="open");
+ if(!site)return company(m);
+ return title("04 / ENQUIRIES & QUOTES",site.name,"Open work at this depot only.",action("Back to Company 360",h("company",m.lane,m.site),"button ghost"))+
+ '<section class="panel sheet">'+(rows.map(o=>'<article class="last-note"><div class="eyebrow">'+escape(o.stage)+'</div><h2>'+escape(o.title)+'</h2>'+(o.blocker?'<p><b>Blocker:</b> '+escape(o.blocker)+'</p>':'')+
+ (o.id===ids.deal?action("Open saved quote",h("quote",m.lane,m.site),"button primary"):o.id==="proof-care-prospect"?action("Log prospect conversation",h("conversation",m.lane,m.site),"button primary"):action("Open enquiry",h("enquiry-detail","new-enquiries",m.site,"hire",o.id),"button"))+'</article>').join("")||'<p>No open work recorded here.</p>')+'</section>';
+}
+function conversation(m){
+ if(!namedSite(m.site))return company(m);
+ let d={};try{d=JSON.parse(sessionStorage.getItem(conversationKey+m.site)||"{}");}catch{}
+ if(state.activities.some(a=>a.id===d.id))d={};
+ return title("04 / LOG CONVERSATION","What happened?",namedSite(m.site).name+" · fictional account",action("Back to Company 360",h("company",m.lane,m.site),"button ghost"))+
+ '<form id="talk-form" class="panel sheet" data-id="'+escape(d.id||crypto.randomUUID())+'"><p class="form-note">Enter fictional details only. AI preparation sends this note and selected depot evidence to Groq. It does not save or send an email.</p>'+
+ '<label for="talk-note">Your rough note</label><textarea id="talk-note" required rows="4" maxlength="1000" placeholder="e.g. Morgan confirmed who handles examinations. Ask for the current reports next week.">'+escape(d.note||"")+'</textarea>'+
+ '<div class="ai-links"><button type="button" class="button ghost" data-ai="review" '+(local||!available?"disabled":"")+'>Suggest update with AI</button></div><div id="ai-slot" aria-live="polite"></div>'+
+ '<label for="talk-blocker">What’s holding it up?</label><input id="talk-blocker" maxlength="230" value="'+escape(d.blocker||"")+'">'+
+ '<label for="talk-action">Next action</label><input id="talk-action" required maxlength="140" value="'+escape(d.action||"")+'">'+
+ '<label for="talk-date">Follow-up due</label><input id="talk-date" required min="'+date+'" type="date" value="'+escape(d.date||"")+'">'+
+ '<p id="talk-error" role="alert" class="error"></p><div class="form-actions"><button type="submit" class="button primary" '+(local||!available?"disabled":"")+'>Approve & save once</button></div></form>';
+}
+function talkDraft(){return {id:$("#talk-form").dataset.id,siteId:mode().site,note:$("#talk-note").value,action:$("#talk-action").value,blocker:$("#talk-blocker").value,date:$("#talk-date").value};}
+async function runAI(button){
+ const m=mode(),slot=$("#ai-slot"),kind=button.dataset.ai,start=location.hash,note=kind==="review"?$("#talk-note").value:"";
+ if(!available||local||!slot)return;
+ if(kind==="review"&&!note.trim()){slot.textContent="Enter a fictional note first.";return;}
+ slot.textContent="Reading this depot’s records…";button.disabled=true;
+ try{
+  const res=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind,version,siteId:m.site,note})});
+  const body=await res.json();if(!res.ok)throw Error(body.error);
+  if(!slot.isConnected||start!==location.hash||(kind==="review"&&$("#talk-note").value!==note))return;
+  const v=body.suggestion,records=evidenceFor(state,m.site);
+  slot.innerHTML='<article class="ai-answer"><div class="eyebrow">AI SUGGESTION · REVIEW BEFORE USING</div><p><b>What changed:</b> '+escape(v.changed||"No confirmed change.")+'</p><p><b>Blocker:</b> '+escape(v.blocker||"Not confirmed.")+'</p><p><b>Next:</b> '+escape(v.action)+'</p><p><b>Why:</b> '+escape(v.why)+'</p><p><b>Based on:</b> '+escape(v.sourceIds.map(id=>id==="draft-note"?"Your unsaved note":records.find(r=>r.id===id)?.label).filter(Boolean).join(" · "))+' '+action("View evidence",h("evidence",m.lane,m.site),"crumb")+'</p>'+(v.emailDraft?'<details><summary>Optional email draft · not sent</summary><p class="email-draft">'+escape(v.emailDraft)+'</p></details>':'')+'</article>';
+  if(kind==="review"){
+   $("#talk-blocker").value=v.blocker;$("#talk-action").value=v.action;if(v.dueDate)$("#talk-date").value=v.dueDate;
+   try{sessionStorage.setItem(conversationKey+m.site,JSON.stringify(talkDraft()));}catch{}
+  }
+ }catch(e){if(slot.isConnected)slot.textContent=e.message||"AI is unavailable. Enter the next move manually.";}
+ finally{button.disabled=false;}
+}
+async function saveTalk(form){
+ if(busy||!available||local)return;
+ const draft=talkDraft(),m=mode(),button=form.querySelector('[type="submit"]'),start=location.hash;
+ busy=true;button.disabled=true;
+ try{
+  await persist("conversation",draft);
+  try{sessionStorage.removeItem(conversationKey+draft.siteId);}catch{}
+  if(location.hash===start){flash="Saved one conversation and one next action. Nothing sent.";jump(h("company",m.lane,m.site),true);}
+  else announce("Conversation saved.");
+ }catch(e){if(form.isConnected)$("#talk-error").textContent=e.message;else announce(e.message);}
+ finally{busy=false;button.disabled=false;}
+}
 function jump(url,replace=false){
  if(replace){history.replaceState(null,"",url);render();}
  else if(location.hash!==url)location.hash=url;
@@ -179,7 +251,7 @@ function jump(url,replace=false){
 function render(initial=false){
  removeAccountMap();
  const m=mode();routeCrumbs(m);
- const view={radar,list,company,arm,quote,outcome,sites:locationPage,enquiry,"enquiry-detail":enquiryDetails}[m.view];
+ const view={radar,list,company,arm,quote,outcome,sites:locationPage,enquiry,"enquiry-detail":enquiryDetails,conversation,evidence:historyView,"site-deals":siteDeals}[m.view];
  $("#workspace").innerHTML=(warning?'<div class="save-warning" role="status">'+escape(warning)+(local?'':' <a class="crumb" href="?local=1">Use this tab only</a>')+'</div>':'')+(flash?'<div class="success" role="status">'+escape(flash)+(m.view==="list"&&m.lane!=="live-quotes"&&m.lane!=="new-enquiries"?' · '+action("Open saved quote",h("quote","live-quotes",ids.swansea),"crumb"):"")+'</div>':'')+view(m);
  if(m.view==="sites")mountAccountMap($("#proof-account-map"),coverageLocations(state,customer()),m.site,sid=>jump(h("company",m.lane,sid||"all")));
  if(m.view==="list"||m.view==="enquiry-detail"&&!m.record){
@@ -189,6 +261,7 @@ function render(initial=false){
  focusQuote=false;flash="";
 }
 document.addEventListener("click",ev=>{
+ const aiButton=ev.target.closest("[data-ai]");if(aiButton){runAI(aiButton);return;}
  const route=ev.target.closest('a[href^="#"]');
  if(route&&!ev.metaKey&&!ev.ctrlKey&&!ev.shiftKey&&!ev.altKey){
   ev.preventDefault();const next=route.getAttribute("href");
@@ -201,12 +274,14 @@ document.addEventListener("input",ev=>{
   const m=mode();listPrefs[m.lane]={search:ev.target.value};try{sessionStorage.setItem(mainKey+":lists",JSON.stringify(listPrefs));}catch{}filterRows(m);
  }
  if(ev.target.closest("#enquiry-form")){try{sessionStorage.setItem(enquiryDraftKey,JSON.stringify(getEnquiry()));}catch{announce("Draft could not be stored; keep this page open.");}}
+ if(ev.target.closest("#talk-form")){try{sessionStorage.setItem(conversationKey+mode().site,JSON.stringify(talkDraft()));}catch{}}
  if(ev.target.closest("#outcome-form")){
   try{sessionStorage.setItem(draftKey,JSON.stringify(getForm()));}catch{announce("Draft could not be stored; keep this page open.");}
  }
 });
 document.addEventListener("submit",async ev=>{
- const form=ev.target,kind=form.id==="outcome-form"?"outcome":form.id==="enquiry-form"?"enquiry":"";
+ const form=ev.target;if(form.id==="talk-form"){ev.preventDefault();await saveTalk(form);return;}
+ const kind=form.id==="outcome-form"?"outcome":form.id==="enquiry-form"?"enquiry":"";
  if(!kind)return;ev.preventDefault();if(!available||busy)return;
  const button=form.querySelector("button[type=submit]");button.disabled=true;busy=true;
  const m=mode(),draft=kind==="enquiry"?getEnquiry():getForm(),start=location.hash;

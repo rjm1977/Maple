@@ -3,7 +3,7 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),http=require("n
 const root=path.resolve(__dirname,"../dist");
 const mime={".html":"text/html",".js":"text/javascript",".css":"text/css"};
 (async()=>{let b,srv;try{
- const core=await import("../src/api/state.js"),api=await import("../src/api/radar-proof.js"),fixtures=await import("../src/sales-proof-state.js");
+ const core=await import("../src/api/state.js"),api=await import("../src/api/radar-ai360.js"),fixtures=await import("../src/sales-proof-state.js");
  let data=null,number=0,env="preview",fail=false;const paths=[];
  const etag=()=>'"test-'+number+'"';
  const store={
@@ -15,9 +15,9 @@ const mime={".html":"text/html",".js":"text/javascript",".css":"text/css"};
    data=body;number++;return {etag:etag()};
   }
  };
- const handle=api.createRadarProofHandler(core.createHandler(store,api.proofPath),()=>env);
+ const handle=api.create360ProofHandler(core.createHandler(store,api.proofPath),()=>env);
  srv=http.createServer(async(req,res)=>{
-  if(req.url==="/api/radar-proof"){
+  if(req.url==="/api/radar-ai360"){
    let raw="";for await(const c of req)raw+=c;req.body=raw;return handle(req,res);
   }
   const f=path.join(root,path.basename(new URL(req.url,"http://localhost").pathname));
@@ -32,8 +32,8 @@ const mime={".html":"text/html",".js":"text/javascript",".css":"text/css"};
  const pixel=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jF9sAAAAASUVORK5CYII=","base64");
  for(const ctx of [pc,mobile])await ctx.route("**/*",r=>{const u=new URL(r.request().url());if(u.origin===base)return r.continue();if(u.hostname==="unpkg.com"&&/\/leaflet\.(js|css)$/.test(u.pathname))return r.fulfill({path:path.join(leaflet,path.basename(u.pathname)),contentType:u.pathname.endsWith(".css")?"text/css":"text/javascript",headers:{"access-control-allow-origin":"*"}});if(u.hostname==="tile.openstreetmap.org")return r.fulfill({body:pixel,contentType:"image/png"});offsite.push(r.request().url());return r.abort();});
  for(const page of [p,m])page.on("pageerror",e=>errors.push(e.message));
- await p.goto(app);await p.getByText("Shared test workspace · fictional records only").waitFor();assert.equal(data,null);
- await m.goto(app);await m.getByText("Shared test workspace · fictional records only").waitFor();
+ await p.goto(app);await p.getByText("Shared private cloud storage · fictional records only").waitFor();assert.equal(data,null);
+ await m.goto(app);await m.getByText("Shared private cloud storage · fictional records only").waitFor();
  await p.getByRole("link",{name:"Prepare quote chase"}).click();
  assert.match(await p.locator(".call-brief").innerText(),/Beth Example[\s\S]*01632 960042[\s\S]*Beth confirmed/);
  await p.getByRole("link",{name:"Record outcome"}).click();
@@ -61,13 +61,13 @@ const mime={".html":"text/html",".js":"text/javascript",".css":"text/css"};
  assert.equal(await m.evaluate(()=>document.documentElement.scrollWidth),390);
  if(process.env.FSI_NEXT_SHOT){await p.goto(app+"#quote/live-quotes/proof-swansea");await p.locator(".call-brief").waitFor();await p.screenshot({path:process.env.FSI_NEXT_SHOT,fullPage:true});}
  // Direct endpoint assertions: stale requests do not write, retried response is idempotent, production is disabled.
- const initial=await (await pc.request.get(base+"/api/radar-proof")).json();
+ const initial=await (await pc.request.get(base+"/api/radar-ai360")).json();
  const activity=initial.state.activities.find(a=>a.type==="enquiry");
- const retry=await pc.request.post(base+"/api/radar-proof",{data:{kind:"enquiry",version:null,draft:{id:activity.id}}});
+ const retry=await pc.request.post(base+"/api/radar-ai360",{data:{kind:"enquiry",version:null,draft:{id:activity.id,siteId:activity.siteId}}});
  assert.equal(retry.status(),200);
  assert.equal(number,2);
  env="production";
- assert.equal((await pc.request.get(base+"/api/radar-proof")).status(),404);
+ assert.equal((await pc.request.get(base+"/api/radar-ai360")).status(),404);
  assert.deepEqual([...new Set(paths)],[api.proofPath]);assert.deepEqual(errors,[]);assert.deepEqual(offsite,[]);
  console.log("PASS quote brief, real versioned handler with test storage, failed-save draft, cross-session enquiry, retry safety, depot map, mobile route and production lockout");
  }catch(e){console.error(e);process.exitCode=1;}finally{await b?.close();srv?.close();}})();

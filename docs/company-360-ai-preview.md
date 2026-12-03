@@ -1,0 +1,9 @@
+# FSI Company 360 AI Preview
+
+Use `/sales-proof.html` on the protected Preview. One fictional customer and two depots. The full FSI Preview remains at `/`; the demo does not read or write its records.
+
+- The AI sends only selected synthetic site records (and, during note review, the fictional note) to the existing Groq connection. Output is checked for valid local evidence IDs, presented as a suggestion, and cannot save anything or send emails. Enter a date manually if not explicitly agreed. The primary workflow still works without AI.
+- The save updates the note, its site and opportunity, the previous task, and one next task together; the issued quote is an immutable copy. The optimistic version and operation ID protect against stale tabs and replay. Refresh the demo to see updates across devices.
+- Set the sensitive, Preview-scoped `FSI_PREVIEW_DATABASE_URL` for this branch only to a **new, isolated** Postgres database, not a production URL. Use a TLS URL (for Neon, retain the provider's TLS parameters). The demo initialises its own single workspaces table. It stores the isolated, versioned workspace as JSONB rather than imposing a final production schema. No production migration is included.
+- With no database URL, the app states that it uses private cloud storage and writes to its own Vercel Blob path. That store is not Postgres. Network or database errors do not silently switch stores. Connecting a new database starts the synthetic fixture afresh; no Blob-to-Postgres migration or real-data import is performed.
+- To run the two-session browser and database test, install the test extras noted at the top of `scripts/sales-radar-ai360-smoke.mjs`, package the Preview, and run the script. It uses an embedded Postgres engine and a controlled model response; it does not imply hosted credentials or live model inference were verified.

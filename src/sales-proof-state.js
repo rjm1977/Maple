@@ -61,3 +61,30 @@ export function applyEnquiry(state,draft,today=todayKey()){
  next.tasks.unshift({id:id+"-next",...linked,sourceActivityId:id,title:"Review enquiry: "+title,type:"follow-up",dueDate:date,status:"open"});
  next.revision++;return next;
 }
+
+export function make360Example(today=todayKey()){
+ const s=makeExample(today),y=exampleDate(today,-1);
+ s.contacts.push({id:"proof-morgan",companyId:ids.company,siteId:ids.neath,name:"Morgan Example",jobTitle:"Depot supervisor"});
+ s.opportunities[0].blocker="Decision maker not confirmed";
+ s.opportunities.push({id:"proof-care-prospect",companyId:ids.company,siteId:ids.neath,title:"Thorough Examination enquiry",stage:"Prospecting",status:"open",kind:"Service",blocker:"Examination provider and due date unknown"});
+ s.activities.unshift({id:"proof-prospect-intro",companyId:ids.company,siteId:ids.neath,opportunityId:"proof-care-prospect",contactId:"proof-morgan",type:"call",title:"Service conversation",notes:"Morgan asked whether we can also arrange Thorough Examinations for the two trucks. No dates or current provider confirmed.",createdAt:y+"T11:00:00Z"});
+ s.tasks.push({id:"proof-prospect-next",companyId:ids.company,siteId:ids.neath,opportunityId:"proof-care-prospect",title:"Ask Morgan who handles examinations and when they are due",dueDate:today,status:"open",type:"call"});
+ return s;
+}
+
+export function applySalesConversation(state,draft,today=todayKey()){
+ const {id,siteId}=draft;
+ const note=String(draft.note||"").trim(), action=String(draft.action||"").trim(), blocker=String(draft.blocker||"").trim(), date=String(draft.date||"");
+ if(![ids.swansea,ids.neath].includes(siteId)||typeof id!=="string"||!/^[-a-zA-Z0-9]{12,80}$/.test(id)||!note||note.length>1000||!action||action.length>140||blocker.length>230||!validDate(date)||date<today)throw Error("Enter a note, next action and valid date from today.");
+ const dealId=siteId===ids.swansea?ids.deal:"proof-care-prospect";
+ const deal=state.opportunities.find(o=>o.id===dealId&&o.siteId===siteId&&o.status==="open");
+ if(!deal||state.activities.some(a=>a.id===id))throw Error("This sales update is no longer available.");
+ const next=structuredClone(state),now=new Date().toISOString();
+ const link={companyId:ids.company,siteId,opportunityId:deal.id,...(siteId===ids.swansea?{quoteId:ids.quote,contactId:ids.buyer}:{contactId:"proof-morgan"})};
+ const previous=next.tasks.find(t=>t.siteId===siteId&&t.opportunityId===deal.id&&t.status==="open");
+ if(previous)Object.assign(previous,{status:"completed",completedAt:now,outcomeActivityId:id});
+ next.activities.unshift({...link,id,type:"sales-conversation",title:"Conversation recorded",notes:note,createdAt:now});
+ next.tasks.unshift({...link,id:id+"-next",sourceActivityId:id,title:action,dueDate:date,status:"open",type:"follow-up"});
+ if(blocker)next.opportunities.find(o=>o.id===deal.id).blocker=blocker;
+ next.revision++;return next;
+}

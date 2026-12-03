@@ -2,6 +2,11 @@
   "name": "fsi-company-360-preview",
   "private": true,
   "type": "module",
-  "engines": {"node": "24.x"},
-  "dependencies": {"@vercel/blob": "2.9.0"}
+  "engines": {
+    "node": "24.x"
+  },
+  "dependencies": {
+    "@vercel/blob": "2.9.0",
+    "pg": "8.16.3"
+  }
 }
