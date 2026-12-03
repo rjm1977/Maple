@@ -79,7 +79,7 @@ jobs:
     name: Maple Workshop connected Groq + PostgreSQL + Chromium
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    needs: [regression, database, browser, live-ai, native-postgres]
+    needs: [regression, database, browser, live-ai, native-postgres, cortex-evaluation]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -123,3 +123,19 @@ jobs:
         env:
           MAPLE_NATIVE_TEST_PORT: ${{ job.services.postgres.ports[5432] }}
         run: node scripts/native-postgres-gate.mjs
+  cortex-evaluation:
+    name: Commercial Cortex real Groq evaluation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: npm ci --no-audit --no-fund
+      - name: Held-out commercial extraction quality
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY || secrets.MAPLE }}
+        run: node scripts/cortex-live-evaluation.mjs

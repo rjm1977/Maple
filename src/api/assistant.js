@@ -1,5 +1,6 @@
 import stateHandler from "./state.js";
 import {captureSource,reconcileCapture} from "../capture-plan.js";
+import {validRecordScope} from "../intelligence.js";
 const MODEL="openai/gpt-oss-20b";
 const ACTIONS={
  capture:"Extract only concrete potential CRM entries from the selected saved activity.",
@@ -21,7 +22,7 @@ const pick=(x,keys)=>Object.fromEntries(keys.map(k=>[k,clip(x?.[k],k==="notes"||
 function reply(res,status,body){res.statusCode=status;res.setHeader("Content-Type","application/json; charset=utf-8");res.setHeader("Cache-Control","private, no-store, max-age=0");res.setHeader("X-Content-Type-Options","nosniff");return res.end(JSON.stringify(body));}
 async function readState(){let response;const res={statusCode:200,setHeader(){},end(raw){response={status:this.statusCode,body:JSON.parse(raw)}}};await stateHandler({method:"GET"},res);return response;}
 function contextFor(state,cid,sid=""){
- const c=state.companies.find(x=>x.id===cid||x.companyId===cid);
+ const c=state.companies.find(x=>x.id===cid);
  if(!c)return null;
  const keys={
  contacts:["name","jobTitle","isPrimary","notes"],
@@ -31,7 +32,7 @@ function contextFor(state,cid,sid=""){
  tasks:["title","status","dueDate","type","notes"],
  activities:["title","type","outcome","description","notes","createdAt"]
  };
- const linked=x=>x.companyId===cid||x.customerId===cid||x.accountId===cid;
+ const linked=x=>x.companyId===cid&&validRecordScope(state,x);
  const out={company:pick(c,["name","companyName","type","status","stage","industry","sector","town","source","notes","nextAction","nextActionDate"]),recordCounts:{}};
  for(const [k,fields] of Object.entries(keys)){
   const all=state[k].filter(x=>linked(x)&&(!sid||(k==="sites"?x.id===sid:x.siteId===sid))).sort((a,b)=>String(b.updatedAt||b.createdAt||"").localeCompare(String(a.updatedAt||a.createdAt||"")));
@@ -55,7 +56,7 @@ export function createAssistantHandler(loadState=readState){return async functio
   if(requestedSite&&!current.body.state.sites.some(s=>s.id===requestedSite&&s.companyId===body.companyId))return reply(res,400,{error:"Choose a site belonging to the selected company."});
   const context=contextFor(current.body.state,body.companyId,requestedSite);
   if(!context)return reply(res,404,{error:"The selected company does not exist in the current CRM."});
-  const capture=body.action==="capture",activity=capture?current.body.state.activities.find(a=>a.id===body.activityId&&a.companyId===body.companyId):null;
+  const capture=body.action==="capture",activity=capture?current.body.state.activities.find(a=>a.id===body.activityId&&a.companyId===body.companyId&&validRecordScope(current.body.state,a)&&(!requestedSite||a.siteId===requestedSite)):null;
   if(capture&&!activity)return reply(res,404,{error:"Select a saved activity belonging to this company."});
   if(capture&&!captureSource(activity).trim())return reply(res,400,{error:"The selected activity has no notes to review."});
   const notes={customerReply:clip(body.replyText,1200)||"",siteSurvey:clip(body.surveyNotes,1800)||"",quotation:clip(body.quoteText,1400)||""};
