@@ -1,4 +1,4 @@
-name: FSI independent engineering
+name: Maple Workshop engineering
 on:
   push:
     branches: [test/fsi-engineering]
@@ -75,3 +75,21 @@ jobs:
             exit 1
           fi
           node scripts/live-ai-smoke.mjs
+  connected:
+    name: Maple Workshop connected Groq + PostgreSQL + Chromium
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    needs: [regression, database, browser, live-ai]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: npm ci --no-audit --no-fund
+      - name: Real AI and persistent SQL browser journey
+        env:
+          VERCEL_ENV: preview
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY || secrets.MAPLE }}
+        run: node scripts/maple-connected-browser.mjs

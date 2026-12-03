@@ -70,6 +70,26 @@ export function createLab(driver){return {
    await audit(tx,id,version,"update",k,recordId,digest(next));return {version};
   });
  },
+ async saveSnapshot(id,expectedVersion,raw){
+  workspaceId(id);const next=validate(raw);
+  return driver.transaction(async tx=>{
+   const current=await readLocked(tx,id);if(current.version!==expectedVersion)throw Error("Stale workspace version");
+   validateFinancialChanges(next,current.state);
+   // Delete only removed, moved or changed rows, then insert their final versions. All foreign keys are deferred; primary-contact swaps also work.
+   const changes=[];
+   for(const k of COLLECTIONS){
+    const before=new Map(current.state[k].map((r,i)=>[r.id,{r,i}])),after=new Map(next[k].map((r,i)=>[r.id,{r,i}]));
+    const changed=(a,b)=>!a||!b||a.i!==b.i||digest(a.r)!==digest(b.r);
+    const remove=[...before].filter(([id,a])=>changed(a,after.get(id))).map(([id])=>id);
+    const insert=[...after].filter(([id,b])=>changed(before.get(id),b)).map(([id,b])=>({id,ordinal:b.i,payload:b.r}));
+    changes.push({k,remove,insert});
+   }
+   for(const {k,remove} of changes)for(let i=0;i<remove.length;i+=500)await tx.query("DELETE FROM "+table(k)+" WHERE workspace=$1 AND id=ANY($2::text[])",[id,remove.slice(i,i+500)]);
+   for(const {k,insert} of changes)for(let i=0;i<insert.length;i+=500)await tx.query("INSERT INTO "+table(k)+"(workspace,id,ordinal,payload) SELECT $1,item.id,item.ordinal,item.payload FROM jsonb_to_recordset($2::jsonb) AS item(id text,ordinal integer,payload jsonb)",[id,JSON.stringify(insert.slice(i,i+500))]);
+   const version=current.version+1;await tx.query("UPDATE "+schema+".workspaces SET version=$2,metadata=$3::jsonb WHERE id=$1",[id,version,JSON.stringify(metaOf(next))]);
+   await audit(tx,id,version,"snapshot",null,null,digest(next));return {state:next,version};
+  });
+ },
  async exportBackup(id){const {state}=await this.read(id);return makeBackup(state);},
  async restore(id,backup){return this.importSnapshot(id,verifyBackup(backup));}
 };}
