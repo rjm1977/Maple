@@ -46,7 +46,8 @@ export async function scanHunter(authority,{fetcher=fetch,now=()=>new Date()}={}
    }catch{failures.push(category);complete=false;}
   }
  }catch{failures.push("Source catalogue");complete=false;}
- return {source:"Food Standards Agency FHRS",checkedAt,authority,scanned,complete,failures,prospects:normaliseHunter(rows,authority).slice(0,100),scope:"Registered limited companies at explicitly industrial addresses in two food-sector categories. Not a full business directory; no forklift need or buying intent established.",attribution:"Contains public sector information licensed under the Open Government Licence v3.0."};
+ const matches=normaliseHunter(rows,authority);if(matches.length>100)complete=false;
+ return {source:"Food Standards Agency FHRS",checkedAt,authority,scanned,complete,failures,prospects:matches.slice(0,100),scope:"Registered limited companies at explicitly industrial addresses in two food-sector categories. Not a full business directory; no forklift need or buying intent established.",attribution:"Contains public sector information licensed under the Open Government Licence v3.0."};
 }
 export function hunterMatch(state,p){
  const source=state.activities.find(a=>a.hunterSourceId===p.id),name=key(p.name.replace(/\b(?:limited|ltd|plc|llp)\b/gi,""));

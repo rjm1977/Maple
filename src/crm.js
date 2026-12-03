@@ -377,13 +377,13 @@ async function runHunter(){
  try{const r=await fetch("/api/hunter?authority="+encodeURIComponent(area),{signal:AbortSignal.timeout(13500)}),d=await r.json();if(!Array.isArray(d.prospects)||!Array.isArray(d.failures)||d.authority!==area)throw Error("Unavailable");hunterFeed=d;}catch{hunterFeed={authority:area,scanned:0,prospects:[],failures:["Public register unavailable"],complete:false,scope:"No results inferred.",attribution:""};}finally{hunterBusy=false;if($("#hunter-body"))$("#hunter-body").innerHTML=hunterBody();}
 }
 function pickHunter(i){
- const p=hunterFeed?.prospects?.[i];if(!p||hunterMatch(state,p).captured)return;hunterSelected=p;const m=hunterMatch(state,p),options=[["","Choose account"],...(!m.matches.length?[["new","Create prospect"]]:[]),...state.companies.map(c=>[c.id,name(c)])];
+ const p=hunterFeed?.prospects?.[i];if(!p||hunterMatch(state,p).captured)return;hunterSelected=p;const m=hunterMatch(state,p),options=[["","Choose account"],...(!m.matches.length?[["new","Create prospect"]]:[]),...state.companies.filter(c=>m.matches.includes(c.id)).map(c=>[c.id,name(c)])];
  modal("Qualify prospect",p.name,'<p>'+esc(p.category)+' · '+esc(p.address)+' · '+esc(p.postcode)+'</p><a class="btn" href="'+esc(p.sourceUrl)+'" target="_blank" rel="noopener noreferrer">Check original public record ↗</a><ul>'+p.qualification.map(q=>'<li>'+esc(q)+'</li>').join("")+'</ul>'+selectField("hunter-","account","CRM account",options,m.matches.length===1?m.matches[0]:m.matches.length?"":"new")+'<label class="checkrow"><input id="hunter-confirm" type="checkbox"> I checked the public business record and want to qualify this prospect</label>'+perfField("hunter-","due","Research follow-up date",day(1),"date")+'<p class="muted">No opportunity, price, equipment, contact or personal sales credit is inferred.</p>','<button class="btn" data-hunter-back>Back</button><button class="primary" data-hunter-save>Save prospect &amp; research task</button>');
 }
 async function saveHunter(){
  const p=hunterSelected,choice=$("#hunter-account")?.value,due=$("#hunter-due")?.value;if(!p||!choice||!$("#hunter-confirm")?.checked||!validDate(due))return toast("Check the source, choose an account and confirm a date.");
  const m=hunterMatch(state,p);if(m.captured)return toast("This establishment is already recorded.");
- if(choice==="new"&&m.matches.length)return toast("Review the existing account.");let c=company(choice);const now=new Date().toISOString();
+ if(choice==="new"&&m.matches.length)return toast("Review the existing account.");if(choice!=="new"&&!m.matches.includes(choice))return toast("Choose a matching account.");let c=company(choice);const now=new Date().toISOString();
  if(choice==="new"){c={id:id(),name:p.name,companyName:p.name,recordType:"prospect",type:"prospect",status:"prospect",source:"FSA public register",originRole:"unknown",originConfirmed:false,createdAt:now,updatedAt:now};state.companies.unshift(c);}
  if(!c)return toast("Choose an existing account.");
  const aid=id(),note=p.category+" · "+p.address+" · "+p.postcode+" · public register, need unconfirmed.";

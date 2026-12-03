@@ -1,6 +1,5 @@
 import {scanHunter,territories} from "../hunter.js";
-const cache=new Map(),inflight=new Map();
-export function createHunterHandler(scan=scanHunter){return async(req,res)=>{
+export function createHunterHandler(scan=scanHunter){const cache=new Map(),inflight=new Map();return async(req,res)=>{
  const reply=(status,data)=>{res.statusCode=status;res.setHeader("Content-Type","application/json; charset=utf-8");res.setHeader("Cache-Control","no-store");res.setHeader("X-Content-Type-Options","nosniff");res.end(JSON.stringify(data));};
  if(req.method!=="GET"){res.setHeader("Allow","GET");return reply(405,{error:"Method not allowed"});}
  const authority=req.query?.authority??new URL(req.url||"/","http://localhost").searchParams.get("authority");
