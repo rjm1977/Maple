@@ -1,0 +1,21 @@
+name: Maple Workshop Hunter stress and industrial data lab
+on:
+  push:
+    branches: [test/fsi-engineering]
+    paths: ['src/hunter.js','src/hunter-qualification.js','src/lead-intake.js','scripts/hunter-stress.mjs','scripts/companies_house_filter.py','scripts/companies_house_filter_test.py','.github/workflows/hunter-stress.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  stress:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: node scripts/hunter-stress.mjs
+      - run: python3 scripts/companies_house_filter_test.py

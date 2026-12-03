@@ -1,0 +1,19 @@
+import assert from "node:assert/strict";
+import {performance} from "node:perf_hooks";
+import {normaliseHunter} from "../src/hunter.js";
+import {hunterShortlist,planHunterCapture} from "../src/hunter-qualification.js";
+import {planLeadIntake} from "../src/lead-intake.js";
+import {createHunterHandler} from "../src/api/hunter.js";
+import {EMPTY,validateStateIntegrity} from "../src/api/state-contract.js";
+const start=performance.now(),authority="Neath Port Talbot",base={BusinessType:"Manufacturers/packers",LocalAuthorityName:authority,AddressLine1:"Unit 1 Industrial Estate",PostCode:"SA11 1AA"};
+const rows=Array.from({length:50000},(_,i)=>({...base,FHRSID:i+1,BusinessName:"Fictional Industrial "+i+" Ltd"}));
+for(let i=0;i<1000;i++)rows.push({...rows[i]});for(let i=1000;i<1100;i++)rows.push({...rows[i],BusinessName:"Conflicting Ltd"});
+rows.push(null,{}, {...base,FHRSID:true,BusinessName:"Invalid Ltd"},{...base,FHRSID:50001,BusinessName:"Unrelated Ltd Trading Cafe",BusinessType:"Restaurant/Cafe/Canteen"},{...base,FHRSID:50002,BusinessName:"Invalid Ltd",LocalAuthorityName:"Swansea"});
+const candidates=normaliseHunter(rows,authority);assert.equal(candidates.length,49900);assert.equal(new Set(candidates.map(p=>p.id)).size,49900);assert.ok(!candidates.some(p=>p.sourceId>=1001&&p.sourceId<=1100));const normaliseMs=Math.round(performance.now()-start);
+const state=structuredClone(EMPTY);state.companies=Array.from({length:1000},(_,i)=>({id:"c"+i,name:"Fictional Industrial "+i+" Ltd"}));const snapshot=JSON.stringify(state),t=performance.now(),shortlist=hunterShortlist(state,candidates);assert.equal(shortlist.length,49900);assert.equal(shortlist.filter(x=>x.status==="existing").length,1000);assert.ok(shortlist.every(x=>x.brief.intent==="Unknown"));assert.equal(JSON.stringify(state),snapshot);console.log("MAPLE HUNTER STRESS NORMALISE "+JSON.stringify({inputs:rows.length,accepted:candidates.length,conflictingIds:100,normaliseMs,crmAccounts:1000,shortlistMs:Math.round(performance.now()-t)}));
+let calls=0;const handler=createHunterHandler(async territory=>{calls++;await new Promise(r=>setTimeout(r,15));return {authority:territory,scanned:100,complete:true,failures:[],prospects:candidates.slice(0,100)};});
+const request=async(method="GET",authority="Neath Port Talbot")=>{let result;await handler({method,query:{authority}},{setHeader(){},end(raw){result={status:this.statusCode,body:JSON.parse(raw)};}});return result;};
+const results=await Promise.all(Array.from({length:200},()=>request()));assert.equal(calls,1);assert.ok(results.every(r=>r.status===200&&r.body.prospects.length===100));assert.equal((await request("GET","__proto__")).status,400);assert.equal((await request("POST")).status,405);assert.equal(calls,1);console.log("MAPLE HUNTER STRESS BURST 200 simulated concurrent handler requests; 1 provider adapter call; no live provider load");
+const s=structuredClone(EMPTY),today="2026-12-03",opts={today,now:today+"T12:00:00Z",makeId:(()=>{let n=0;return()=>"r"+(++n);})()};
+for(let i=0;i<250;i++){const p=candidates[i],plan=planHunterCapture(s,p,{...opts,choice:"new",due:today,confirmed:true});for(const [k,r] of plan.records)s[k].push(r);assert.throws(()=>planHunterCapture(s,p,{...opts,choice:"new",due:today,confirmed:true}));}
+const c=s.companies[0];for(let i=0;i<100;i++){const plan=planLeadIntake(s,{source:"website",name:c.name,choice:c.id,due:today,note:"Fictional observation "+i},opts);for(const [k,r] of plan.records)s[k].push(r);}validateStateIntegrity(s);assert.equal(s.tasks.filter(t=>t.leadIntakeSource==="website").length,1);assert.equal(s.opportunities.length,0);assert.equal(s.activities.length,350);assert.equal(s.companies.length,250);console.log("MAPLE HUNTER STRESS CAPTURE 250 imports + 250 duplicate rejections + 100 website observations; 1 open website task; shared storage validation passed");
