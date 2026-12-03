@@ -53,3 +53,25 @@ jobs:
         env:
           VERCEL_ENV: preview
         run: node scripts/browser-workspace-smoke.mjs
+  live-ai:
+    name: Real Groq AI (fictional customer only)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: npm ci --no-audit --no-fund
+      - name: Real provider smoke test (no Vercel deployment)
+        env:
+          VERCEL_ENV: preview
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY || secrets.MAPLE }}
+        run: |
+          if [ -z "$GROQ_API_KEY" ]; then
+            echo "::error::Missing GitHub Actions secret GROQ_API_KEY or MAPLE. Groq was not contacted."
+            exit 1
+          fi
+          node scripts/live-ai-smoke.mjs
