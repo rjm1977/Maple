@@ -1,8 +1,8 @@
 name: Maple Workshop combined Atlas identity and geography
 on:
   push:
-    branches: [test/fsi-engineering]
-    paths: ['scripts/atlas_reconcile.py','scripts/atlas_reconcile_test.py','.github/workflows/atlas-reconcile.yml']
+    branches: [test/fsi-engineering, test/atlas-one]
+    paths: ['scripts/atlas_reconcile.py','scripts/atlas_reconcile_test.py','scripts/atlas_research.py','scripts/atlas_research_test.py','.github/workflows/atlas-reconcile.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -15,6 +15,7 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 scripts/atlas_reconcile_test.py
+      - run: python3 scripts/atlas_research_test.py
   real-combined:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -34,3 +35,4 @@ jobs:
           python3 -u scripts/atlas_bulk.py --live --browser-export "$dir/companies.json"
           timeout 150 overturemaps download --bbox=-4.06,51.55,-3.64,51.72 --type=place -f geojson -o "$dir/places.geojson"
           python3 scripts/atlas_reconcile.py "$dir/companies.json" "$dir/places.geojson"
+          python3 scripts/atlas_research.py "$dir/companies.json" "$dir/places.geojson"
