@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {validateFusion,fusionSearch,planFusionBookmark,createFusionClient} from "../src/atlas-fusion.js";
+import {validateFusion,fusionSearch,planFusionBookmark,planFusionDismiss,createFusionClient} from "../src/atlas-fusion.js";
 import {createFusionHandler} from "../scripts/atlas-fusion-handler.mjs";
 const row={id:"stress-site-1",name:"Fictional Works",category:"metal_fabrication",sector:"manufacturing",longitude:-3.8,latitude:51.65,sourceConfidence:.9,operatingStatus:"open",premisesVerified:false,buyingIntent:"Unknown",legalIdentityVerified:false,requiresHumanReview:true,researchStatus:"no_exact_name",suggestedCompanyNumber:null,district:"SA11",phone:"01632960444",domain:"example.com",website:"https://example.com/contact",site:"Fictional Works, SA11 1AA"};
 const snapshot=(records=[row],date="2026-12-04")=>({format:"atlas-fusion-v1",source:"Overture Maps Places",retrievedDate:date,companySnapshotDate:date,bounds:[-4.06,51.55,-3.64,51.72],count:records.length,records});
@@ -43,4 +43,37 @@ test("separate source IDs with identical business name and location group into o
 test("read only endpoint rejects writes and provider failure",async()=>{
  const invoke=async(h,method)=>{let body;const res={statusCode:0,setHeader(){},end(x){body=JSON.parse(x)}};await h({method},res);return {status:res.statusCode,body}};
  const handler=createFusionHandler(async()=>snapshot());assert.equal((await invoke(handler,"GET")).status,200);assert.equal((await invoke(handler,"PUT")).status,405);assert.equal((await invoke(createFusionHandler(async()=>{throw Error("offline")}),"GET")).status,503);
+});
+
+test("adversarial: corrupted refresh cannot destroy retained catalogue",async()=>{
+ let t=0,mode="good",saved;const store={load:async()=>saved,save:async v=>{saved=v;}};
+ const client=createFusionClient(async()=>new Response(JSON.stringify(mode==="good"?snapshot():{...snapshot(),records:[row,row],count:2})),()=>t,store);
+ await client.load();t=600001;mode="corrupt";await client.load();assert.equal(client.get().count,1);assert.equal(saved.count,1);assert.equal(client.failed(),true);
+});
+test("adversarial: skipped and bookmarked aliases survive exact source ID replacement",()=>{
+ const before=validateFusion(snapshot()),r=fusionSearch(before,state,null,{automatic:true}).rows[0];
+ const saved=planFusionBookmark(state,r,"2026-12-04"),skipped=planFusionDismiss(state,r,"2026-12-04");
+ const after=validateFusion(snapshot([{...row,id:"replacement-site-1"}]));
+ for(const settings of [{atlasSiteSaved:saved},{atlasSiteDismissed:skipped}])assert.equal(fusionSearch(after,{...state,settings},null,{automatic:true}).total,0);
+ assert.equal(fusionSearch(after,{...state,settings:{atlasSiteSaved:saved}},null,{fusionSiteId:row.id}).total,1);
+});
+test("diagnostic: slightly shifted map coordinates are not exact duplicates",()=>{
+ const shifted={...row,id:"shifted-site-1",latitude:51.65001};
+ const r=fusionSearch(validateFusion(snapshot([row,shifted])),state,null,{automatic:true});assert.equal(r.total,2);
+ console.log("AUTOPILOT KNOWN GAP: same name and contact, ~1m coordinate difference, two results. Do not count as duplicate protection.");
+});
+test("diagnostic: complete contact information is not required for suggestions",()=>{
+ const r=fusionSearch(validateFusion(snapshot([{...row,phone:"",domain:"",website:""}])),state,null,{automatic:true});
+ assert.equal(r.total,1);assert.equal(r.rows[0].phone,"");assert.equal(r.rows[0].website,"");
+ console.log("AUTOPILOT KNOWN GAP: address-only candidate can be recommended; no independently verified direct call.");
+});
+test("diagnostic: empty newer valid source can replace populated cached catalogue",async()=>{
+ let t=0,empty=false;const c=createFusionClient(async()=>new Response(JSON.stringify(empty?snapshot([],"2026-12-05"):snapshot())),()=>t);
+ await c.load();assert.equal(c.get().count,1);t=600001;empty=true;await c.load();assert.equal(c.get().count,0);
+ console.log("AUTOPILOT KNOWN GAP: a structurally valid empty refresh replaces previously populated data.");
+});
+test("adversarial: no fabricated leads when everything has been researched",()=>{
+ const data=validateFusion(snapshot()),r=fusionSearch(data,state,null,{automatic:true}).rows[0],settings={atlasSiteDismissed:planFusionDismiss(state,r,"2026-12-04")};
+ assert.equal(fusionSearch(data,{...state,settings},null,{automatic:true}).total,0);
+ assert.equal(fusionSearch(data,{...state,settings},null,{query:"Fictional"}).rows[0].dismissed,true);
 });
