@@ -26,7 +26,10 @@ export async function fieldSearch(db,{postcode:input,cursor=0,snapshot=""}={}){
  const ids=candidates.map(x=>x.row.companyNumber);
  const memory=ids.length?(await db.prepare("SELECT company_number,decision,revision FROM atlas_field_memory WHERE company_number IN ("+ids.map(()=>"?").join(",")+")").bind(...ids).all()).results:[];
  const seen=new Map(memory.map(x=>[x.company_number,x]));
- const available=candidates.filter(x=>!seen.has(x.row.companyNumber)||seen.get(x.row.companyNumber).decision==="open");
+ // Only known legal identities qualify for exclusion; never guess from a similar name.
+ const known=ids.length?(await db.prepare("SELECT json_extract(j.value,'$.companiesHouseNumber') AS number FROM fusion_state s,json_each(s.payload,'$.companies') j WHERE s.id=1 AND json_extract(j.value,'$.companiesHouseNumber') IN ("+ids.map(()=>"?").join(",")+")").bind(...ids).all()).results:[];
+ const knownNumbers=new Set(known.map(x=>x.number));
+ const available=candidates.filter(x=>!knownNumbers.has(x.row.companyNumber)&&(!seen.has(x.row.companyNumber)||seen.get(x.row.companyNumber).decision==="open"));
  const shortlist=available.slice(0,5);
  const cache=shortlist.length?await readNeural(db,await library()):new Map();
  let nextCursor=null;
@@ -51,7 +54,7 @@ export async function fieldDecision(db,b={},now=()=>new Date()){
  const found=source&&JSON.parse(source.payload).find(x=>x.companyNumber===id);
  if(!found)return error(404,"Prospect is not present on this catalogue page.");
  // Read source evidence on the server. Guard publication and revision in the actual write.
- const r=await db.prepare("INSERT INTO atlas_field_memory(company_number,name,district,sic_codes,source_date,snapshot,decision,revision,updated_at) SELECT ?,?,?,?,?,?,?,1,? WHERE EXISTS(SELECT 1 FROM atlas_catalogue_current WHERE id=1 AND snapshot=?) AND ((?=0 AND (SELECT count(*) FROM atlas_field_memory)<1000) OR EXISTS(SELECT 1 FROM atlas_field_memory WHERE company_number=? AND revision=? AND decision='open')) ON CONFLICT(company_number) DO UPDATE SET name=excluded.name,district=excluded.district,sic_codes=excluded.sic_codes,source_date=excluded.source_date,snapshot=excluded.snapshot,decision=excluded.decision,revision=atlas_field_memory.revision+1,updated_at=excluded.updated_at WHERE atlas_field_memory.revision=? AND atlas_field_memory.decision='open'").bind(id,found.name,district,JSON.stringify(found.sicCodes),m.source_date,snapshot,decision,stamp,snapshot,revision,id,revision,revision).run();
+ const r=await db.prepare("INSERT INTO atlas_field_memory(company_number,name,district,sic_codes,source_date,snapshot,decision,revision,updated_at) SELECT ?,?,?,?,?,?,?,1,? WHERE EXISTS(SELECT 1 FROM atlas_catalogue_current WHERE id=1 AND snapshot=?) AND (SELECT count(*) FROM atlas_field_memory WHERE decision IN ('saved','skipped'))<1000 AND ((?=0 AND (SELECT count(*) FROM atlas_field_memory)<100000) OR EXISTS(SELECT 1 FROM atlas_field_memory WHERE company_number=? AND revision=? AND decision='open')) ON CONFLICT(company_number) DO UPDATE SET name=excluded.name,district=excluded.district,sic_codes=excluded.sic_codes,source_date=excluded.source_date,snapshot=excluded.snapshot,decision=excluded.decision,revision=atlas_field_memory.revision+1,updated_at=excluded.updated_at WHERE atlas_field_memory.revision=? AND atlas_field_memory.decision='open'").bind(id,found.name,district,JSON.stringify(found.sicCodes),m.source_date,snapshot,decision,stamp,snapshot,revision,id,revision,revision).run();
  if(r.meta?.changes!==1)return error(409,"Prospect already decided, catalogue changed or memory limit reached. Refresh.");
  return {status:200,decision,revision:revision+1};
 }
