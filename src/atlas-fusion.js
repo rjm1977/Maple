@@ -1,6 +1,7 @@
 import {validateGeo,geoSectors} from "./atlas-geo.js";
 import {identityIndex,contactReviewIndex} from "./maple-identity.js";
 import {atlasSource} from "./atlas-quick-check.js";
+import {atlasDayMatch} from "./atlas-autopilot.js";
 const district=/^(?:SA|CF|NP|BS|HR|LD)\d[A-Z0-9]?$/;
 const validDomain=v=>typeof v==="string"&&v.length<=253&&/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.[a-z]{2,63}$/.test(v)&&v.split(".").every(p=>p&&!p.startsWith("-")&&!p.endsWith("-"));
 export function validateFusion(raw){
@@ -51,8 +52,11 @@ export function fusionSearch(data,state,catalogue,filter={},limit=5){
   if(filter.automatic&&(item.hold||item.known||item.saved||item.dismissed||!(item.phone||item.domain||item.site)))continue;
   // Matching a listed postcode is evidence of the same postal unit, not distance.
   const pc=item.site.match(/\b([A-Z]{1,2}\d[A-Z\d]?)\s*(\d[A-Z]{2})$/i);
-  item.exactPostcode=Boolean(filter.postcode&&pc&&(pc[1]+" "+pc[2]).toUpperCase()===filter.postcode);
-  item.score=(hold?0:100)+(item.saved||item.dismissed?0:20)+(item.phone?10:0)+(item.domain?8:0)+(item.site?6:0)+(item.exactPostcode&&!hold?200:0);
+  const dayMatch=filter.visitAnchors?atlasDayMatch(item,filter.visitAnchors):null;
+  if(filter.visitAnchors&&!dayMatch)continue;
+  item.exactPostcode=Boolean(dayMatch?.exact||filter.postcode&&pc&&(pc[1]+" "+pc[2]).toUpperCase()===filter.postcode);
+  item.visitDistanceKm=dayMatch?.distance??null;
+  item.score=(hold?0:100)+(item.saved||item.dismissed?0:20)+(item.phone?10:0)+(item.domain?8:0)+(item.site?6:0)+(dayMatch&&!hold?dayMatch.weight:item.exactPostcode&&!hold?200:0);
   rows.push(item);
  }
  rows.sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
