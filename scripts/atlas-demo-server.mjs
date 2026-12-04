@@ -9,7 +9,7 @@ import {EMPTY} from "../src/api/state-contract.js";
 import {createAtlasCatalogueHandler} from "./atlas-catalogue-handler.mjs";
 import {createFusionHandler} from "./atlas-fusion-handler.mjs";
 import {createAtlasIntelligenceHandler} from "./atlas-intelligence-handler.mjs";
-const root=fileURLToPath(new URL("../src/",import.meta.url)),workspace="atlas-private-trial";
+const root=fileURLToPath(new URL("../src/",import.meta.url)),workspace="lab-atlas-private-trial";
 const mime={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".css":"text/css; charset=utf-8",".svg":"image/svg+xml",".png":"image/png",".json":"application/json"};
 async function loadJSON(file,max){if((await stat(file)).size>max)throw Error("Catalogue exceeds size limit");return JSON.parse(await readFile(file,"utf8"));}
 export async function createDemo({driver,catalogue,fusion,aiKey=()=>undefined}){
