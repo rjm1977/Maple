@@ -13,7 +13,7 @@ export function pack(input,territoryVersion){
   if(!number.test(row.companyNumber)||seen.has(row.companyNumber)||!district.test(row.registeredOfficeDistrict)||typeof row.name!=="string"||!row.name.trim()||row.name.length>180||!Array.isArray(row.sicCodes)||row.sicCodes.length<1||row.sicCodes.length>4||row.sicCodes.some(s=>typeof s!=="string"||!/^\d{5}$/.test(s))||row.premisesVerified!==false||row.buyingIntent!=="Unknown")throw Error("Untrusted or duplicate candidate");
   seen.add(row.companyNumber);
   const brief=atlasCommercialBrief(row.sicCodes);
-  const score=Number(brief.score??0);
+  const score=Number(brief.weight??0);
   const d=row.registeredOfficeDistrict,group=groups.get(d)||[];
   group.push({companyNumber:row.companyNumber,name:row.name,registeredOfficeDistrict:d,sicCodes:[...new Set(row.sicCodes)].sort(),score:Number.isFinite(score)?score:0,premisesVerified:false,buyingIntent:"Unknown",sourceUrl:"https://find-and-update.company-information.service.gov.uk/company/"+row.companyNumber});
   groups.set(d,group);
