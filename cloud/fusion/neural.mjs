@@ -8,8 +8,9 @@ const SYSTEM="Choose one product family and one opening question per industrial 
 const schema={type:"object",properties:{selections:{type:"array",items:{type:"object",properties:{rule:{type:"string"},product:{type:"integer"},question:{type:"integer"}},required:["rule","product","question"],additionalProperties:false}}},required:["selections"],additionalProperties:false};
 const encoder=new TextEncoder();
 const hash=async s=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",encoder.encode(s))),x=>x.toString(16).padStart(2,"0")).join("");
-export async function library(){
- return Promise.all(Object.entries(representative).map(async([rule,profile])=>{
+let libraryPromise;
+export function library(){
+ return libraryPromise??=Promise.all(Object.entries(representative).map(async([rule,profile])=>{
   const choices=atlasChoices(profile);
   if(!choices||atlasCommercialBrief([profile]).rule!==rule)throw Error("Sector library drift");
   const input={rule,...choices};
