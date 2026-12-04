@@ -1,3 +1,4 @@
+import {fieldSearch,fieldDecision,fieldMemory} from "./atlas-field.mjs";
 import {atlasSearch,postcode} from "./atlas.mjs";
 // Deliberately isolated synthetic trial. No arbitrary customer inputs, AI calls or CRM writes.
 const security={"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"};
@@ -28,6 +29,17 @@ export async function demoRequest(request,env){
  }
  if(!await auth(request,env))return json({error:"Enter the trial invitation code"},401);
  try{
+  if(path==="/demo/field/search"&&request.method==="POST"){
+   const b=await tinyBody(request);if(!b||typeof b!=="object"||Array.isArray(b))return json({error:"Invalid search"},400);
+   const {status,...data}=await fieldSearch(env.DB,b);return json(data,status);
+  }
+  if(path==="/demo/field/decision"&&request.method==="POST"){
+   const b=await tinyBody(request);if(!b||typeof b!=="object"||Array.isArray(b))return json({error:"Invalid decision"},400);
+   const {status,...data}=await fieldDecision(env.DB,b);return json(data,status);
+  }
+  if(path==="/demo/field/memory"&&request.method==="GET"){
+   const q=new URL(request.url).searchParams;const {status,...data}=await fieldMemory(env.DB,{decision:q.get("decision")||"saved",offset:Number(q.get("offset")||0)});return json(data,status);
+  }
   if(path==="/demo/atlas"&&request.method==="POST"){
    const b=await tinyBody(request);const {status,...data}=await atlasSearch(b?.postcode,env);return json(data,status);
   }
