@@ -3,7 +3,7 @@ import {postcode} from "./atlas.mjs";
 import {library,readNeural,guidance} from "./neural.mjs";
 const number=/^[A-Z0-9]{8}$/;
 const hash=/^[a-f0-9]{64}$/;
-const scope="Registered-office district only. Trading premises, phone number and buying intent are not verified.";
+const scope="District search only; a full postcode is reduced to its district, not individually verified. Registered offices, trading premises, phone numbers and buying intent must not be confused.";
 const bounded=(v,max)=>Number.isSafeInteger(v)&&v>=0&&v<=max;
 const error=(status,message)=>({status,error:message});
 const card=(r,cache,revision=0)=>({companyNumber:r.companyNumber,name:r.name,district:r.registeredOfficeDistrict,sourceUrl:"https://find-and-update.company-information.service.gov.uk/company/"+r.companyNumber,revision,guidance:guidance(r.sicCodes,cache)});
