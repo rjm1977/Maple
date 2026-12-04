@@ -1,3 +1,4 @@
+import {staticSearch,staticDecision,staticMemory,staticSaved} from "./static-field.mjs";
 import {dailyBrief,memoryBrief} from "./commercial-brief.mjs";
 // Private owner-only browser workspace. No trial invitation or migration bearer grants access here.
 import {fieldSearch,fieldDecision,fieldMemory} from "./atlas-field.mjs";
@@ -49,10 +50,10 @@ export async function workspaceRequest(r,env,{clock=()=>Math.floor(Date.now()/10
    return json({ok:true},200,{"Set-Cookie":cookie("",0)});
   }
   const wrap=({status,...data})=>json(data,status);
-  if(route==="/field/memory"&&r.method==="GET"){const q=new URL(r.url).searchParams;return wrap(await fieldMemory(env.DB,{decision:q.get("decision")||"saved",offset:Number(q.get("offset")||0)}));}
-  if(route==="/field/search"&&r.method==="POST"){const b=await body(r);return b?wrap(await fieldSearch(env.DB,b)):json({error:"Invalid search"},400);}
-  if(route==="/field/decision"&&r.method==="POST"){const b=await body(r);return b?wrap(await fieldDecision(env.DB,b)):json({error:"Invalid decision"},400);}
-  if(route==="/field/convert"&&r.method==="POST"){const b=await body(r);return b?wrap(await convertAtlas(env.DB,b)):json({error:"Invalid conversion"},400);}
+  if(route==="/field/memory"&&r.method==="GET"){const q=new URL(r.url).searchParams;const args={decision:q.get("decision")||"saved",offset:Number(q.get("offset")||0)};return wrap(env.PUBLIC_KNOWLEDGE?await staticMemory(env,args):await fieldMemory(env.DB,args));}
+  if(route==="/field/search"&&r.method==="POST"){const b=await body(r);return b?wrap(env.PUBLIC_KNOWLEDGE?await staticSearch(env,b):await fieldSearch(env.DB,b)):json({error:"Invalid search"},400);}
+  if(route==="/field/decision"&&r.method==="POST"){const b=await body(r);return b?wrap(env.PUBLIC_KNOWLEDGE?await staticDecision(env,b):await fieldDecision(env.DB,b)):json({error:"Invalid decision"},400);}
+  if(route==="/field/convert"&&r.method==="POST"){const b=await body(r);return b?wrap(env.PUBLIC_KNOWLEDGE?await convertAtlas(env.DB,b,()=>new Date(),staticSaved):await convertAtlas(env.DB,b)):json({error:"Invalid conversion"},400);}
   if(route==="/day"&&r.method==="GET")return wrap(await dailyBrief(env.DB,new URL(r.url).searchParams,now));
   if(route==="/memory"&&r.method==="GET")return wrap(await memoryBrief(env.DB,new URL(r.url).searchParams));
   if(route==="/tasks"&&r.method==="GET"){

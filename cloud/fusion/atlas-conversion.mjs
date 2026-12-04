@@ -3,11 +3,11 @@ import {stateRequest} from "./state.mjs";
 const number=/^[A-Z0-9]{8}$/;
 const url=id=>"https://find-and-update.company-information.service.gov.uk/company/"+id;
 const fail=(status,error)=>({status,error});
-export async function convertAtlas(db,input,now=()=>new Date()){
+export async function convertAtlas(db,input,now=()=>new Date(),readSaved=(db,id)=>db.prepare("SELECT name,district,sic_codes,source_date,snapshot FROM atlas_field_memory WHERE company_number=? AND decision='saved'").bind(id).first()){
  const id=input?.companyNumber;
  if(typeof id!=="string"||!number.test(id))return fail(400,"Choose a saved Atlas company.");
  // Read only the saved evidence, never trust company fields supplied by the caller.
- const saved=await db.prepare("SELECT name,district,sic_codes,source_date,snapshot FROM atlas_field_memory WHERE company_number=? AND decision='saved'").bind(id).first();
+ const saved=await readSaved(db,id);
  if(!saved)return fail(404,"Save the prospect first.");
  const current=await stateRequest(new Request("https://maple.internal/api/state"),db);
  if(!current.ok)return fail(current.status,"CRM unavailable; no conversion confirmed.");

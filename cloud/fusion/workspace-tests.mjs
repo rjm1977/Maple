@@ -1,3 +1,4 @@
+import {createHash} from "node:crypto";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -79,4 +80,33 @@ test("Private daily brain and commercial memory use canonical records, preserve 
  const m=await (await f.call("/memory?q=XYZ123",undefined,c,ORIGIN,options)).json();assert.equal(m.total,1);assert.equal(m.results[0].recordId,"n");assert.equal(m.results[0].companyId,"a");
  assert.equal((await f.call("/day?lane=invalid",undefined,c)).status,400);assert.equal((await f.call("/memory?q="+("x".repeat(161)),undefined,c)).status,400);
  assert.deepEqual(f.sql.prepare("SELECT * FROM fusion_state").get(),before);assert.equal(calls,0);
+});
+
+test("Static public knowledge to protected permanent CRM: reject tamper, avoid duplicate, reopen with same evidence",async t=>{
+ const f=setup();t.after(()=>f.sql.close());
+ f.sql.exec(readFileSync(new URL("./migrations/0011_static_research_memory.sql",import.meta.url),"utf8"));
+ const snapshot="a".repeat(64),district="SA11",sourceDate="2026-12-04",records=f.base.slice(0,60).map(x=>({companyNumber:x.companyNumber,name:x.name,district,sicCodes:x.sicCodes,sourceUrl:"https://find-and-update.company-information.service.gov.uk/company/"+x.companyNumber}));
+ const raw=JSON.stringify({format:"maple-public-district-v1",snapshot,district,records}),manifest=JSON.stringify({format:"maple-public-knowledge-v1",snapshot,sourceDate,recordCount:records.length,districts:{SA11:{count:records.length,bytes:Buffer.byteLength(raw),sha256:createHash("sha256").update(raw).digest("hex")}}});
+ const fetcher=(alter=false)=>({fetch:async r=>{const p=new URL(r.url).pathname;return p.endsWith("/manifest.json")?new Response(manifest):p.endsWith("/"+snapshot+"/SA11.json")?new Response(alter?raw.replace("Synthetic","Altered"):raw):new Response("",{status:404});}});
+ f.env.PUBLIC_KNOWLEDGE=fetcher(true);const c=await f.login();
+ assert.equal((await f.call("/field/search",{postcode:"SA11"},c)).status,503);
+ f.env.PUBLIC_KNOWLEDGE=fetcher();
+ assert.equal((await f.call("/field/search",{postcode:"SA11"})).status,401);
+ const first=await f.call("/field/search",{postcode:"SA11"},c);assert.equal(first.status,200);
+ const d=await first.json(),p=d.prospects[0];assert.equal(d.sourceDate,sourceDate);assert.equal(d.prospects.length,5);
+ assert.equal(f.sql.prepare("SELECT count(*) n FROM atlas_static_memory").get().n,0);
+ const decision={companyNumber:p.companyNumber,revision:p.revision,decision:"saved",snapshot:d.snapshot,district:p.district,page:p.page};
+ assert.equal((await f.call("/field/decision",{...decision,page:99},c)).status,404);
+ assert.equal((await f.call("/field/decision",{...decision,name:"Untrusted input"},c)).status,200);
+ assert.equal((await f.call("/field/decision",decision,c)).status,409);
+ const m=await (await f.call("/field/memory?decision=saved",undefined,c)).json();assert.equal(m.prospects[0].name,p.name);
+ assert.equal((await f.call("/field/convert",{companyNumber:p.companyNumber},c)).status,200);
+ assert.equal((await (await f.call("/field/convert",{companyNumber:p.companyNumber},c)).json()).alreadyConverted,true);
+ const state=JSON.parse(f.sql.prepare("SELECT payload FROM fusion_state WHERE id=1").get().payload);
+ assert.equal(state.companies.length,1);assert.equal(state.tasks.length,1);assert.equal(state.activities.length,1);
+ assert.equal(state.companies[0].registeredOfficeVerified,false);
+ assert.equal(state.companies[0].name,p.name);
+ const next=await (await f.call("/field/search",{postcode:"SA11"},c)).json();assert(!next.prospects.some(x=>x.companyNumber===p.companyNumber));
+ assert.equal(f.sql.prepare("SELECT count(*) n FROM atlas_field_memory").get().n,0);
+ assert.equal(f.sql.prepare("SELECT count(*) n FROM atlas_static_memory").get().n,1);
 });
