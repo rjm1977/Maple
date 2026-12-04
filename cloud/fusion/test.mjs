@@ -9,8 +9,8 @@ import {EMPTY} from "../../src/api/state-contract.js";
 
 const makeDB=()=>{
  const sql=new DatabaseSync(":memory:");sql.exec(readFileSync(new URL("./schema.sql",import.meta.url),"utf8"));
- const db={prepare(query){const stmt=sql.prepare(query);const wrap=(args)=>({first:async()=>stmt.get(...args)||null,run:async()=>({meta:{changes:Number(stmt.run(...args).changes)}})});return {bind:(...a)=>wrap(a),...wrap([])};}};
- return {db,sql};
+ const db={prepare(query){const stmt=sql.prepare(query);const wrap=(args)=>({first:async()=>stmt.get(...args)||null,all:async()=>({results:stmt.all(...args)}),run:async()=>({meta:{changes:Number(stmt.run(...args).changes)}})});return {bind:(...a)=>wrap(a),...wrap([])};}};
+ db.batch=async statements=>{sql.exec('BEGIN');try{const r=[];for(const s of statements)r.push(await s.run());sql.exec('COMMIT');return r;}catch(e){sql.exec('ROLLBACK');throw e;}};return {db,sql};
 };
 const token="fixture-only-not-a-real-secret-123456789";
 const req=(path,method="GET",body,secret=token)=>new Request("https://maple.example"+path,{method,headers:{"authorization":"Bearer "+secret,"content-type":"application/json"},...(body===undefined?{}:{body:JSON.stringify(body)})});
@@ -105,4 +105,62 @@ test("Atlas accepts only a territory postcode and rejects district prefix collis
 test("Atlas automatic research uses exact district, category and source status",async()=>{
  const calls=[];const fetcher=async url=>{calls.push(String(url));if(url.includes("postcodes.io"))return Response.json({result:{admin_district:["Neath Port Talbot"]}});if(url.includes("BusinessTypes"))return Response.json({businessTypes:[{BusinessTypeId:1,BusinessTypeName:"Manufacturers/packers"},{BusinessTypeId:2,BusinessTypeName:"Distributors/Transporters"}]});return Response.json({establishments:[{FHRSID:123,BusinessName:"Example Ltd",BusinessType:"Manufacturers/packers",AddressLine1:"Unit 1",PostCode:"SA11 1AA",LocalAuthorityName:"Neath Port Talbot"}],meta:{totalPages:1}})};
  const d=await discover("SA11",{},fetcher);assert.equal(d.prospects.length,1);assert.equal(d.sources[0].status,"live");assert.equal(d.sources[1].status,"not connected");assert.equal(calls.length,4);
+});
+
+import {library,readNeural,guidance,warmNeural} from "./neural.mjs";
+import {catalogueShortlist} from "./catalogue-neural.mjs";
+function neuralDB(){
+ const {db,sql}=makeDB();
+ for(const path of ["0004_atlas_catalogue.sql","0005_neural_cache.sql"])sql.exec(readFileSync(new URL("./migrations/"+path,import.meta.url),"utf8"));
+ return {db,sql};
+}
+const fakeProvider=(counter,invalid=false)=>async(url,options)=>{
+ counter.calls++;const b=JSON.parse(options.body),input=JSON.parse(b.messages[1].content);
+ assert.equal(b.reasoning_effort,"low");assert.equal(b.max_completion_tokens,512);
+ assert.ok(input.length<=4);assert.ok(input.every(x=>Object.keys(x).sort().join(",")==="products,questions,reason,rule"));
+ return Response.json({usage:{prompt_tokens:400,completion_tokens:60,total_tokens:460},choices:[{finish_reason:"stop",message:{content:JSON.stringify({selections:input.map(x=>({rule:x.rule,product:invalid?99:0,question:1}))})}}]});
+};
+test("Neural library compresses shared sector rules and deterministic fallback requires no AI",async()=>{
+ const entries=await library();assert.equal(entries.length,8);assert.equal(new Set(entries.map(x=>x.signature)).size,8);
+ const {db}=neuralDB(),empty=await readNeural(db,entries);
+ for(let i=0;i<19577;i++){
+  const g=guidance(i%2?["25110"]:["25620"],empty);
+  assert.equal(g.rule,"metal");assert.equal(g.guidanceSource,"commercial-rules");assert.equal(g.buyingIntent,"Unknown");
+ }
+});
+test("Neural maintenance capped, concurrent requests coalesced, all eight profiles persist and repeat costs zero calls",async()=>{
+ const {db,sql}=neuralDB();const env={DB:db,FREE_PLAN_CONFIRMED:"yes",GROQ_API_KEY:"test"};let t=Date.parse("2026-12-04T10:00:00Z");const now=()=>new Date(t),counter={calls:0},fetcher=fakeProvider(counter);
+ const first=await Promise.all([warmNeural(env,{fetcher,now}),warmNeural(env,{fetcher,now})]);
+ assert.equal(first.filter(x=>x.status===200).length,1);assert.equal(counter.calls,1);
+ t+=600001;
+ assert.equal((await warmNeural(env,{fetcher,now})).added,4);assert.equal(counter.calls,2);
+ const repeated=await warmNeural(env,{fetcher,now});assert.equal(repeated.providerCalls,0);assert.equal(counter.calls,2);
+ const cache=await readNeural(db,await library());assert.equal(cache.size,8);assert.equal(guidance(["25110"],cache).guidanceSource,"cached-sector-ai");
+ assert.equal(sql.prepare("SELECT reported_input FROM fusion_neural_budget").get().reported_input,800);
+});
+test("Neural refuses unconfirmed plan, rejects invalid outputs, caps failed attempts and leaves rules available",async()=>{
+ const {db,sql}=neuralDB(),counter={calls:0};let t=Date.parse("2026-12-04T10:00:00Z");const now=()=>new Date(t),fetcher=fakeProvider(counter,true);
+ const env={DB:db,GROQ_API_KEY:"test"};
+ assert.equal((await warmNeural(env,{fetcher,now})).status,503);assert.equal(counter.calls,0);
+ env.FREE_PLAN_CONFIRMED="yes";
+ assert.equal((await warmNeural(env,{fetcher,now})).status,503);
+ t+=600001;assert.equal((await warmNeural(env,{fetcher,now})).status,503);
+ t+=600001;assert.equal((await warmNeural(env,{fetcher,now})).status,429);
+ assert.equal(counter.calls,2);assert.equal(sql.prepare("SELECT count(*) n FROM fusion_neural_cache").get().n,0);
+ assert.equal(guidance(["52101"],await readNeural(db,await library())).guidanceSource,"commercial-rules");
+});
+test("Catalogue shortlist is read-only, exact district and no AI network dependency",async()=>{
+ const {db,sql}=neuralDB(),id="a".repeat(64);
+ sql.prepare("INSERT INTO atlas_catalogue_manifest(snapshot,source_date,territory_version,record_count,page_count,created_at) VALUES(?,?,?,?,?,?)").run(id,"2026-12-01","fixture",1,1,"fixture");
+ sql.prepare("INSERT INTO atlas_catalogue_page(snapshot,district,page,record_count,digest,payload) VALUES(?,?,?,?,?,?)").run(id,"SA11",0,1,"b".repeat(64),JSON.stringify([{companyNumber:"00000001",name:"Synthetic",sicCodes:["25110"],registeredOfficeDistrict:"SA11",premisesVerified:false,buyingIntent:"Unknown"}]));
+ sql.prepare("UPDATE atlas_catalogue_manifest SET status='ready' WHERE snapshot=?").run(id);
+ sql.prepare("INSERT INTO atlas_catalogue_current(id,snapshot) VALUES(1,?)").run(id);
+ const r=await catalogueShortlist(db,"SA11");assert.equal(r.prospects.length,1);assert.equal(r.prospects[0].guidance.guidanceSource,"commercial-rules");
+ assert.equal((await catalogueShortlist(db,"SA1")).prospects.length,0);
+ assert.equal((await catalogueShortlist(db,"SW1A")).status,400);
+ assert.equal(sql.prepare("SELECT count(*) n FROM fusion_neural_budget").get().n,0);
+ const env={DB:db,FUSION_TEST_TOKEN:token};
+ assert.equal((await worker.fetch(req("/api/fusion/catalogue?postcode=SA11","GET",undefined,"wrong"),env)).status,401);
+ assert.equal((await worker.fetch(req("/api/fusion/catalogue?postcode=SA11"),env)).status,200);
+ assert.equal((await worker.fetch(req("/api/fusion/neural/warm","POST"),env)).status,503);
 });
