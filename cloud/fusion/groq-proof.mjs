@@ -12,7 +12,12 @@ export async function groqProof(env,{fetcher=fetch,now=()=>new Date()}={}){
  if(env.FREE_PLAN_CONFIRMED!=="yes"||!env.GROQ_API_KEY)return {status:503,error:"Confirmed free plan and Groq secret required. No AI called."};
  const start=now(),day=start.toISOString().slice(0,10);
  const r=await env.DB.prepare("INSERT INTO fusion_groq_proof(day,status,model,started_at) VALUES(?,'running',?,?) ON CONFLICT(day) DO NOTHING").bind(day,MODEL,start.toISOString()).run();
- if(r.meta?.changes!==1)return {status:200,proof:await groqProofStatus(env.DB,now),reused:true};
+ if(r.meta?.changes!==1){
+  // If the previous process was interrupted, close its receipt rather than reserving or sending twice.
+  const staleBefore=new Date(start.getTime()-60000).toISOString();
+  await env.DB.prepare("UPDATE fusion_groq_proof SET status='failed',finished_at=?,duration_ms=NULL,reason='interrupted-no-retry-today' WHERE day=? AND status='running' AND started_at<?").bind(start.toISOString(),day,staleBefore).run();
+  return {status:200,proof:await groqProofStatus(env.DB,()=>start),reused:true};
+ }
  let passed=false,reason="provider-unavailable",usage={};
  try{
   const units=new TextEncoder().encode(JSON.stringify(QUERY)).length+2048;
