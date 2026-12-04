@@ -1,0 +1,20 @@
+name: Atlas source header audit
+on:
+  push:
+    branches: [feature/maple-fusion-cloud]
+    paths: ['.github/workflows/atlas-source-header-audit.yml']
+permissions:
+  contents: read
+concurrency:
+  group: atlas-source-header-audit
+  cancel-in-progress: true
+jobs:
+  verify-source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Inspect official archive in temporary runner, no credentials or data writes
+        run: python3 -c 'import sys;sys.path.insert(0,"scripts");from atlas_cf_source_audit import source;source()'
