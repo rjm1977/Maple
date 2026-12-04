@@ -3,6 +3,7 @@ No automatic deploy. D1 access uses a restricted secret, not a repository value.
 """
 import argparse,datetime,hashlib,json,os,re,urllib.request
 from pathlib import Path
+from atlas_cloud_runtime import recovery_path
 def sha(s):return hashlib.sha256(s.encode()).hexdigest()
 def compact(x):return json.dumps(x,ensure_ascii=False,separators=(",",":"))
 def validate(m):
@@ -32,7 +33,7 @@ class D1:
         self.writes=0
     def batch(self,statements):
         if len(statements)>12 or self.writes+4*len(statements)>40000:raise ValueError("Import budget reached")
-        req=urllib.request.Request(self.url,data=compact({"batch":[{"sql":q,"params":list(args)} for q,args in statements]}).encode(),headers={"Authorization":"Bearer "+self.token,"Content-Type":"application/json"},method="POST")
+        req=urllib.request.Request(self.url,data=compact({"batch":[{"sql":q,"params":[str(x) if x is not None else None for x in args]} for q,args in statements]}).encode(),headers={"Authorization":"Bearer "+self.token,"Content-Type":"application/json"},method="POST")
         with urllib.request.urlopen(req,timeout=45) as response:
             result=json.load(response)
         if not result.get("success") or len(result["result"])!=len(statements):raise RuntimeError("D1 batch not confirmed")
@@ -54,7 +55,12 @@ def stage(db,m,publish=False):
         saved=db.query("SELECT * FROM atlas_catalogue_manifest WHERE snapshot=?",(s,))
     row=saved[0]
     if tuple(row[k] for k in ("source_date","territory_version","record_count","page_count"))!=expected:raise ValueError("Stored manifest mismatch")
-    remote=db.query("SELECT district,page,digest,record_count FROM atlas_catalogue_page WHERE snapshot=?",(s,))
+    remote=[]
+    for offset in range(0,m["pageCount"]+500,500):
+        rows=db.query("SELECT district,page,digest,record_count FROM atlas_catalogue_page WHERE snapshot=? ORDER BY district,page LIMIT 500 OFFSET ?",(s,offset))
+        remote.extend(rows)
+        if len(rows)<500:break
+    if len(remote)>m["pageCount"]:raise ValueError("Unexpected remote pages")
     existing={(p["district"],p["page"]):(p["digest"],p["record_count"]) for p in remote}
     pending=[]
     for p in m["pages"]:
@@ -80,8 +86,7 @@ def stage(db,m,publish=False):
     return {"snapshot":s,"records":m["recordCount"],"pages":m["pageCount"],"insertedPages":len(pending),"published":publish,"meteredWrites":db.writes}
 def main():
     p=argparse.ArgumentParser();p.add_argument("manifest");p.add_argument("--publish",action="store_true");a=p.parse_args()
-    if os.environ.get("GITHUB_ACTIONS")!="true":raise SystemExit("Cloud runner only")
-    path=Path(a.manifest).resolve()
-    if not path.is_relative_to(Path(os.environ["RUNNER_TEMP"]).resolve()):raise ValueError("Manifest must stay in runner temp")
+    path=recovery_path(a.manifest)
+    if os.environ.get("WORKERS_CI")=="1" and a.publish:raise ValueError("Cloudflare recovery is stage-only; separate publication required")
     print(compact(stage(D1(),json.loads(path.read_text()),a.publish)),flush=True)
 if __name__=="__main__":main()
