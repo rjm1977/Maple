@@ -1,0 +1,2 @@
+# Atlas Data Core checkpoint
+Shared catalogue retrieval and offline fallback are implemented in the browser. The Workshop adapter accepts a trusted catalogue provider and does not mutate CRM data. Tests cover fresh retrieval, offline, malformed and older snapshots, failed cache writes and read-only requests. The Workshop host must still supply and persist the official snapshot and mount the endpoint; no claim of live shared data until this is done. No Vercel deployment.
