@@ -20,7 +20,8 @@
     "deploymentEnabled": {
       "test/fsi-engineering": false,
       "test/atlas-one": false,
-      "preview/atlas-autopilot-connected": false
+      "preview/atlas-autopilot-connected": false,
+      "feature/maple-fusion-cloud": false
     }
   }
 }
