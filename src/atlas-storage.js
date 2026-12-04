@@ -1,12 +1,12 @@
 // Separate origin-local catalogue. A single IndexedDB transaction replaces the previous snapshot.
 // Never store customer CRM records, credentials or visitor data here.
 import {validateAtlas} from "./industrial-atlas.js";
-const DB="fsi-industrial-atlas-v1",STORE="catalogue",KEY="current";
-export function createAtlasStorage(factory=globalThis.indexedDB){
+const STORE="catalogue",KEY="current";
+export function createCatalogueStorage({factory=globalThis.indexedDB,database,validate}){
  function open(){
   return new Promise((resolve,reject)=>{
    if(!factory)return reject(Error("Browser storage unavailable"));
-   let request;try{request=factory.open(DB,1);}catch(e){reject(e);return;}
+   let request;try{request=factory.open(database,1);}catch(e){reject(e);return;}
    let abandoned=false;
    request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains(STORE))db.createObjectStore(STORE);};
    request.onblocked=()=>{abandoned=true;reject(Error("Atlas storage is blocked by another browser tab"));};
@@ -27,8 +27,10 @@ export function createAtlasStorage(factory=globalThis.indexedDB){
   });}finally{db.close();}
  }
  return {
-  async load(){const raw=await transaction("readonly",s=>s.get(KEY));return raw===undefined?null:validateAtlas(raw);},
-  async save(raw){const verified=validateAtlas(raw);await transaction("readwrite",s=>s.put(verified,KEY));return verified;},
+  async load(){const raw=await transaction("readonly",s=>s.get(KEY));return raw===undefined?null:validate(raw);},
+  async save(raw){const verified=validate(raw);await transaction("readwrite",s=>s.put(verified,KEY));return verified;},
   async clear(){await transaction("readwrite",s=>s.delete(KEY));}
  };
 }
+
+export function createAtlasStorage(factory=globalThis.indexedDB){return createCatalogueStorage({factory,database:"fsi-industrial-atlas-v1",validate:validateAtlas});}

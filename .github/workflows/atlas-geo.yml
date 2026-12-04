@@ -1,0 +1,43 @@
+name: Maple Workshop actual Industrial Atlas territory view
+on:
+  push:
+    branches: [test/fsi-engineering]
+    paths: ['src/atlas-geo.js','src/atlas-map.*','scripts/atlas-geo-browser.mjs','tests/atlas-geo.test.mjs','.github/workflows/atlas-geo.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  stress:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: node --test tests/atlas-geo.test.mjs
+  real-map:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --disable-pip-version-check overturemaps==2.1.1
+      - name: Retrieve and reconcile actual government and mapped place records
+        run: |
+          set -eu
+          dir="$(mktemp -d "$RUNNER_TEMP/atlas-geo.XXXXXX")"
+          trap 'rm -rf "$dir"' EXIT
+          python3 -u scripts/atlas_bulk.py --live --browser-export "$dir/companies.json"
+          timeout 150 overturemaps download --bbox=-4.06,51.55,-3.64,51.72 --type=place -f geojson -o "$dir/places.geojson"
+          python3 scripts/atlas_reconcile.py "$dir/companies.json" "$dir/places.geojson" --geo-export "$dir/geo.json"
+          ATLAS_GEO_FILE="$dir/geo.json" node scripts/atlas-geo-browser.mjs

@@ -1,5 +1,6 @@
 """Read-only identity/site reconciliation. Never creates a legal or physical-site link."""
-import argparse, collections, json, re, time, unicodedata
+import argparse, collections, json, re, time, unicodedata, os
+from datetime import datetime, timezone
 from pathlib import Path
 from overture_industrial import scan, normalize, BOXES
 BOX=next(iter(BOXES.values()))
@@ -64,7 +65,7 @@ def reconcile(catalogue,features):
     assert sum(metrics.values())==len(eligible)
     return {"sites":len(eligible),"companies":len(numbers),"categories":dict(metrics),"companiesWithMultipleSuggestedSites":sum(n>1 for n in legal_counts.values()),"siteDistrictAvailable":sum(len(districts[r["id"]])==1 for r in eligible),"rows":rows}
 if __name__=="__main__":
-    p=argparse.ArgumentParser();p.add_argument("catalogue");p.add_argument("places");a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument("catalogue");p.add_argument("places");p.add_argument("--geo-export");a=p.parse_args()
     if Path(a.catalogue).stat().st_size>35_000_000 or Path(a.places).stat().st_size>150_000_000:raise ValueError("Input bound exceeded")
     catalogue=json.loads(Path(a.catalogue).read_text(encoding="utf-8"));places=json.loads(Path(a.places).read_text(encoding="utf-8"))
     if places.get("type")!="FeatureCollection" or not isinstance(places.get("features"),list):raise ValueError("Invalid places")
@@ -72,4 +73,14 @@ if __name__=="__main__":
     assert r["sites"]>0 and r["companies"]>10000
     assert all(not x["premisesVerified"] and not x["legalIdentityVerified"] and x["requiresHumanReview"] for x in r["rows"])
     print("MAPLE ATLAS RECONCILIATION "+json.dumps({**{k:v for k,v in r.items() if k!="rows"},"seconds":round(time.monotonic()-start,3)},sort_keys=True),flush=True)
+    if a.geo_export:
+        path=Path(a.geo_export).resolve()
+        if os.environ.get("GITHUB_ACTIONS")!="true" or not path.is_relative_to(Path(os.environ["RUNNER_TEMP"]).resolve()):raise ValueError("Research export confined to runner temp")
+        sites=scan(places["features"],BOX)["records"]
+        links={x["siteId"]:x for x in r["rows"]}
+        records=[{**site,**{k:v for k,v in links[site["id"]].items() if k!="siteId"}} for site in sites]
+        if len(records)>10000:raise ValueError("Map catalogue limit")
+        payload={"format":"fsi-atlas-geo-v1","source":"Overture Maps Places","retrievedDate":datetime.now(timezone.utc).date().isoformat(),"companySnapshotDate":catalogue["sourceDate"],"bounds":list(BOX),"count":len(records),"records":records}
+        path.write_text(json.dumps(payload,ensure_ascii=False,separators=(",",":")),encoding="utf-8")
+        print("MAPLE ATLAS GEO EXPORT",len(records),"sites",path.stat().st_size,"bytes")
     print("MAPLE ATLAS RECONCILIATION PASSED: suggestions only; no identity or site verified; no CRM writes")
