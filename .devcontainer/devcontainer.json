@@ -1,0 +1,19 @@
+{
+  "name": "Atlas private trial",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:24-bookworm",
+  "features": {
+    "ghcr.io/devcontainers/features/python:1": {
+      "version": "3.12"
+    }
+  },
+  "forwardPorts": [
+    8787
+  ],
+  "portsAttributes": {
+    "8787": {
+      "label": "Atlas private trial",
+      "onAutoForward": "openBrowser",
+      "visibility": "private"
+    }
+  }
+}
