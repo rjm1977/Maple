@@ -1,3 +1,4 @@
+import {atlasPage} from "./atlas-page.mjs";
 import {demoPage} from "./demo-page.mjs";
 import {demoRequest} from "./demo.mjs";
 import {stateRequest} from "./state.mjs";
@@ -11,7 +12,8 @@ async function equal(a,b){
 export default {async fetch(request,env){
  const path=new URL(request.url).pathname;
  // Public liveness reveals no configuration, credentials, data or quota-consuming calls.
- if(path==="/"&&request.method==="GET")return demoPage();
+ if(path==="/"&&request.method==="GET")return atlasPage();
+ if(path==="/sales-trial"&&request.method==="GET")return demoPage();
  if(path==="/live"&&request.method==="GET")return response({app:"Maple Fusion",release:"cloud-pilot-2",mode:"isolated synthetic browser trial",live:true});
  if(path.startsWith("/demo/"))return demoRequest(request,env);
  // This is a protected migration pilot API, not a public customer workspace.
