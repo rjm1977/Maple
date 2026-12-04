@@ -1,3 +1,4 @@
+import {accountHubRequest} from "./account-hub-api.mjs";
 import {staticSearch,staticDecision,staticMemory,staticSaved} from "./static-field.mjs";
 import {dailyBrief,memoryBrief} from "./commercial-brief.mjs";
 // Private owner-only browser workspace. No trial invitation or migration bearer grants access here.
@@ -54,6 +55,7 @@ export async function workspaceRequest(r,env,{clock=()=>Math.floor(Date.now()/10
   if(route==="/field/search"&&r.method==="POST"){const b=await body(r);return b?wrap(env.PUBLIC_KNOWLEDGE?await staticSearch(env,b):await fieldSearch(env.DB,b)):json({error:"Invalid search"},400);}
   if(route==="/field/decision"&&r.method==="POST"){const b=await body(r);return b?wrap(env.PUBLIC_KNOWLEDGE?await staticDecision(env,b):await fieldDecision(env.DB,b)):json({error:"Invalid decision"},400);}
   if(route==="/field/convert"&&r.method==="POST"){const b=await body(r);return b?wrap(env.PUBLIC_KNOWLEDGE?await convertAtlas(env.DB,b,()=>new Date(),staticSaved):await convertAtlas(env.DB,b)):json({error:"Invalid conversion"},400);}
+  if(route==="/accounts"&&r.method==="GET")return wrap(await accountHubRequest(env.DB,new URL(r.url).searchParams,now));
   if(route==="/day"&&r.method==="GET")return wrap(await dailyBrief(env.DB,new URL(r.url).searchParams,now));
   if(route==="/memory"&&r.method==="GET")return wrap(await memoryBrief(env.DB,new URL(r.url).searchParams));
   if(route==="/tasks"&&r.method==="GET"){

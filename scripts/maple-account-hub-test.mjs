@@ -1,0 +1,12 @@
+import assert from "node:assert/strict";
+import {accountHub} from "../src/account-hub.js";
+import {EMPTY} from "../src/api/state-contract.js";
+import {practiceHub,accountPreviewPage} from "../cloud/fusion/account-hub-ui.mjs";
+const h=practiceHub(),arm=k=>h.coverage.find(a=>a.key===k);
+assert.equal(arm("sales").status,"active");assert.equal(arm("hire").status,"opportunity");assert.equal(arm("service").status,"not-supplied");assert.equal(arm("training").status,"unknown");
+assert.equal(h.finance.quoteGroups.find(g=>g.basis==="Per month").value,450);
+assert.equal(h.finance.quoteGroups.find(g=>g.basis==="One-off").value,6000);
+assert.equal(h.quotes.length,2);assert.equal(h.action.title,"Follow up hire quotation");
+const s=structuredClone(EMPTY);s.companies.push({id:"a",name:"A"},{id:"b",name:"B"});s.sites.push({id:"b-site",companyId:"b"});s.opportunities.push({id:"old",companyId:"a",kind:"service",stage:"Won",bookedValue:99},{id:"bad",companyId:"a",siteId:"b-site",kind:"training",stage:"Quoted",quotedValue:500},{id:"foreign",companyId:"b",kind:"hire",stage:"Quoted",quotedValue:999});
+const before=JSON.stringify(s),p=accountHub(s,"a","2026-12-04");assert.equal(p.coverage.find(a=>a.key==="service").status,"historical");assert.equal(p.coverage.find(a=>a.key==="training").status,"unknown");assert.equal(p.quotes.length,0);assert.equal(JSON.stringify(s),before);assert.equal(accountHub(s,"missing","2026-12-04"),null);
+const html=await accountPreviewPage().text();assert.doesNotThrow(()=>new Function(html.match(/<script>([\s\S]*?)<\/script>/)[1]));console.log("ACCOUNT_HUB_TEST "+JSON.stringify({pass:true,arms:6,unknownDistinct:true,oldWinNotActive:true,scopeRejected:true,rateTotalsSeparated:true,immutable:true}));

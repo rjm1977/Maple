@@ -110,3 +110,13 @@ test("Static public knowledge to protected permanent CRM: reject tamper, avoid d
  assert.equal(f.sql.prepare("SELECT count(*) n FROM atlas_field_memory").get().n,0);
  assert.equal(f.sql.prepare("SELECT count(*) n FROM atlas_static_memory").get().n,1);
 });
+
+test("Account hub is private, canonical and cannot disclose another company's data",async t=>{
+ const f=setup();t.after(()=>f.sql.close());const c=await f.login();
+ const state={schemaVersion:6,companies:[{id:"a",name:"Synthetic company"},{id:"b",name:"Other account"}],sites:[],contacts:[{id:"p",companyId:"b",name:"Other contact"}],equipment:[],opportunities:[],activities:[],tasks:[],settings:{}};
+ f.sql.prepare("INSERT INTO fusion_state(id,revision,payload,updated_at) VALUES(1,?,?,?)").run("fixture-v1",JSON.stringify(state),"2026-12-04");
+ assert.equal((await f.call("/accounts?id=a")).status,401);
+ const list=await (await f.call("/accounts?q=Synthetic",undefined,c)).json();assert.equal(list.total,1);
+ const data=await (await f.call("/accounts?id=a",undefined,c)).json();assert.equal(data.hub.name,"Synthetic company");assert.equal(data.hub.contacts.length,0);assert.ok(data.hub.coverage.every(a=>a.status==="unknown"));
+ assert.equal((await f.call("/accounts?id=missing",undefined,c)).status,404);
+});
