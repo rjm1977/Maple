@@ -36,9 +36,9 @@ test("bookmark limit and replay cannot overwrite existing saved sites",()=>{
  const existing=s.settings.atlasSiteSaved;assert.equal(Object.keys(existing).length,500);assert.equal(planFusionBookmark(s,{...row,id:"stress-site-1"},"later"),existing);
  assert.throws(()=>planFusionBookmark(s,{...row,id:"overflow-site"},"later"));assert.equal(Object.keys(existing).length,500);
 });
-test("known limitation: separate source IDs with identical business name and location are not reconciled",()=>{
+test("separate source IDs with identical business name and location group into one result",()=>{
  const result=fusionSearch(validateFusion(snapshot([row,{...row,id:"stress-site-2"}])),state,null);
- assert.equal(result.total,2);console.log("ATLAS FUSION GAP: duplicate-looking physical listings survive when source IDs differ");
+ assert.equal(result.total,1);assert.equal(result.rows[0].aliases.length,2);console.log("ATLAS FUSION DUPLICATE GROUP PASSED");
 });
 test("read only endpoint rejects writes and provider failure",async()=>{
  const invoke=async(h,method)=>{let body;const res={statusCode:0,setHeader(){},end(x){body=JSON.parse(x)}};await h({method},res);return {status:res.statusCode,body}};
