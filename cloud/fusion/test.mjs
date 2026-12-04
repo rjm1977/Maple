@@ -1,3 +1,4 @@
+import {postcode,foodRows,companyRows,discover} from "./atlas.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
@@ -78,7 +79,7 @@ test("browser pilot uses protected isolated synthetic cloud state with compare-a
  const origin="https://maple.example";
  const get=(path,cookie="")=>new Request(origin+path,{headers:{Cookie:cookie}});
  const post=(path,body,cookie="",site=origin)=>new Request(origin+path,{method:"POST",headers:{"Content-Type":"application/json",Origin:site,Cookie:cookie},body:JSON.stringify(body)});
- const landing=await worker.fetch(get("/"),env);assert.equal(landing.status,200);assert.match(await landing.text(),/Your sales desk, in the cloud/);
+ const landing=await worker.fetch(get("/"),env);assert.equal(landing.status,200);assert.match(await landing.text(),/Where are you selling today/);
  assert.equal((await worker.fetch(get("/demo/state"),env)).status,401);
  assert.equal((await worker.fetch(post("/demo/login",{code:"bad"}),env)).status,401);
  assert.equal((await worker.fetch(post("/demo/login",{code:env.FUSION_DEMO_CODE},"","https://other.example"),env)).status,403);
@@ -92,4 +93,16 @@ test("browser pilot uses protected isolated synthetic cloud state with compare-a
  assert.equal(sql.prepare("SELECT COUNT(*) n FROM fusion_state").get().n,0);
  env.FUSION_DEMO_EXPIRES="2000-01-01T00:00:00Z";
  assert.equal((await worker.fetch(get("/demo/state",cookie),env)).status,401);
+});
+
+test("Atlas accepts only a territory postcode and rejects district prefix collisions",()=>{
+ assert.equal(postcode("sa11 1aa").district,"SA11");assert.equal(postcode("SA1").district,"SA1");assert.equal(postcode("SW1A 1AA"),null);assert.equal(postcode("SA11 OR 1=1"),null);
+ const record={FHRSID:123,BusinessName:"Example Ltd",BusinessType:"Manufacturers/packers",AddressLine1:"Unit 1",PostCode:"SA11 1AA",LocalAuthorityName:"Neath Port Talbot"};
+ assert.equal(foodRows([record], "SA11").length,1);assert.equal(foodRows([record],"SA1").length,0);assert.equal(foodRows([{...record,BusinessName:"Personal name"}],"SA11").length,0);
+ const ch={company_number:"12345678",company_name:"Example Engineering Ltd",company_status:"active",registered_office_address:{postal_code:"SA11 1AA"},sic_codes:["25110"]};
+ assert.equal(companyRows([ch],"SA11")[0].premises,"Registered office only; confirm trading site before visiting");
+});
+test("Atlas automatic research uses exact district, category and source status",async()=>{
+ const calls=[];const fetcher=async url=>{calls.push(String(url));if(url.includes("postcodes.io"))return Response.json({result:{admin_district:["Neath Port Talbot"]}});if(url.includes("BusinessTypes"))return Response.json({businessTypes:[{BusinessTypeId:1,BusinessTypeName:"Manufacturers/packers"},{BusinessTypeId:2,BusinessTypeName:"Distributors/Transporters"}]});return Response.json({establishments:[{FHRSID:123,BusinessName:"Example Ltd",BusinessType:"Manufacturers/packers",AddressLine1:"Unit 1",PostCode:"SA11 1AA",LocalAuthorityName:"Neath Port Talbot"}],meta:{totalPages:1}})};
+ const d=await discover("SA11",{},fetcher);assert.equal(d.prospects.length,1);assert.equal(d.sources[0].status,"live");assert.equal(d.sources[1].status,"not connected");assert.equal(calls.length,4);
 });
