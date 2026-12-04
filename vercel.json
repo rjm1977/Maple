@@ -19,7 +19,8 @@
   "git": {
     "deploymentEnabled": {
       "test/fsi-engineering": false,
-      "test/atlas-one": false
+      "test/atlas-one": false,
+      "preview/atlas-autopilot-connected": false
     }
   }
 }

@@ -3,7 +3,7 @@ import {EMPTY,MAX_RECORDS,recordCount,object,normalise,validateStateIntegrity,va
 export {validateStateIntegrity,validateFinancialChanges} from "./state-contract.js";
 import { get, head, put, BlobNotFoundError, BlobPreconditionFailedError } from "@vercel/blob";
 
-export const integratedPreviewPath = "fsi-maple-atlas-quick-check-v1/fictional-crm.json";
+export const integratedPreviewPath = "fsi-maple-atlas-autopilot-evaluation-v1/fictional-crm.json";
 function respond(res, status, payload) {
   res.statusCode = status;
   res.setHeader("Content-Type", "application/json; charset=utf-8");
