@@ -27,7 +27,7 @@ export async function discover(input,env,fetcher=fetch){
  const p=postcode(input);if(!p)throw Error("Enter a supported postcode such as SA11 or CF31. No nationwide searches.");
  const geo=await get("https://api.postcodes.io/"+(p.full?"postcodes/":"outcodes/")+encodeURIComponent(p.full||p.district),{},fetcher);
  const admins=Array.isArray(geo.result?.admin_district)?geo.result.admin_district:[geo.result?.admin_district];
- if(!admins.some(a=>authorities.has(clean(a).toLowerCase())))throw Error("Postcode is outside the supported territory.");
+ if(!admins.some(a=>authorities.has(clean(a).toLowerCase()))||(p.full&&norm(geo.result?.postcode)!==norm(p.full)))throw Error("Postcode is outside the supported territory or not verified.");
  const sources=[],rows=[];
  try{const headers={Accept:"application/json","x-api-version":"2","accept-language":"en-GB"};const catalogue=await get("https://api.ratings.food.gov.uk/BusinessTypes/basic",{headers},fetcher);
  const types=(catalogue.businessTypes||[]).filter(t=>category(t.BusinessTypeName)&&Number.isInteger(t.BusinessTypeId));if(types.length!==2)throw Error("Category catalogue incomplete");
