@@ -1,0 +1,23 @@
+name: Maple resource stress audit
+on:
+  push:
+    branches: [feature/maple-fusion-cloud]
+    paths: ['scripts/maple-resource-audit.mjs', '.github/workflows/maple-resource-audit.yml']
+permissions:
+  contents: read
+concurrency:
+  group: maple-resource-audit
+  cancel-in-progress: true
+jobs:
+  resource:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Local SQLite and mocked provider resource checks
+        run: node scripts/maple-resource-audit.mjs
