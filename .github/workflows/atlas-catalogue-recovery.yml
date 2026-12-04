@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - name: Read-only connection verification
+      - name: Fresh read-only connection verification
         env:
           IMPORT_TOKEN: ${{ secrets.ATLAS_D1_IMPORT_TOKEN }}
           FREE_PLAN: ${{ vars.ATLAS_FREE_PLAN_CONFIRMED }}
