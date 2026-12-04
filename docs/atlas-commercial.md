@@ -1,0 +1,2 @@
+# Atlas commercial intelligence checkpoint
+Sector-specific application hypotheses, relevant product families and opening questions now feed Atlas ranking and the interface. This is deterministic domain knowledge, not Groq or buying intent. A permanent shared catalogue host, grounded Groq interpretation and verified contact enrichment remain outstanding. No Vercel deployment. Tests are required before upgrading scores.

@@ -1,4 +1,5 @@
 import {sectorOf,atlasSectors} from "./industrial-atlas.js";
+import {atlasCommercialBrief} from "./atlas-commercial.js";
 import {identityIndex,contactReviewIndex} from "./maple-identity.js";
 import {atlasCheck,atlasReadiness,atlasQuestion} from "./atlas-quick-check.js";
 const clean=x=>String(x??"").trim().slice(0,120);
@@ -27,8 +28,9 @@ export function atlasOneResults(atlas,state,filter={},size=10){
   const hold=m.conflicts.length||m.eligible.length>1?"Identity needs review":m.all.map(c=>held(c.id)).find(Boolean)||"";
   const status=recorded.has(r.companyNumber)?"recorded":hold?"identity or contact review":m.eligible.length?"possible existing account":m.reviewRequired?"identity conflict - review CRM":"new research";
   const eligible=status==="new research"||status==="possible existing account",kind=sectorOf(r.sicCodes[0]);
-  const score=(eligible?100:0)+(status==="new research"?20:0)+(ready.call&&!hold?12:0)+(ready.visit&&!hold?8:0)+(kind==="manufacturing"||kind==="logistics"?4:0);
-  rows.push({...r,status,hold,eligible,ready,check,sectorLabel:atlasSectors[kind]||"Industrial",reason:atlasQuestion(r.sicCodes),score});
+  const commercial=atlasCommercialBrief(r.sicCodes);
+  const score=(eligible?100:0)+(status==="new research"?20:0)+(ready.call&&!hold?12:0)+(ready.visit&&!hold?8:0)+commercial.weight;
+  rows.push({...r,status,hold,eligible,ready,check,sectorLabel:atlasSectors[kind]||"Industrial",reason:commercial.reason,commercial,score});
  }
  rows.sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name)||a.companyNumber.localeCompare(b.companyNumber));
  const pages=Math.max(1,Math.ceil(rows.length/size)),page=Math.max(0,Math.min(pages-1,Number.isInteger(filter.page)?filter.page:0));
