@@ -1,0 +1,38 @@
+name: Maple Workshop Overture industrial geography lab
+on:
+  push:
+    branches: [test/fsi-engineering]
+    paths: ['scripts/overture_industrial.py','scripts/overture_industrial_test.py','.github/workflows/overture-lab.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  filter-stress:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 scripts/overture_industrial_test.py
+  actual-regional-extract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned official client
+        run: python -m pip install --disable-pip-version-check overturemaps==2.1.1
+      - name: Bounded regional places extract
+        run: |
+          set -eu
+          dir="$(mktemp -d)"
+          trap 'rm -rf "$dir"' EXIT
+          echo "MAPLE OVERTURE REQUEST Neath Swansea Port Talbot"
+          timeout 150 overturemaps download --bbox=-4.06,51.55,-3.64,51.72 --type=place -f geojson -o "$dir/places.geojson"
+          echo "MAPLE OVERTURE DOWNLOAD bytes $(stat -c %s "$dir/places.geojson")"
+          python3 scripts/overture_industrial.py "$dir/places.geojson"
