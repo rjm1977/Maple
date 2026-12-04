@@ -73,7 +73,7 @@ try{
  const site={id:"stress-fictional-site",name:"Fictional Independent Works",category:"metal_fabrication",sector:"manufacturing",longitude:-3.8,latitude:51.65,sourceConfidence:.9,operatingStatus:"open",premisesVerified:false,buyingIntent:"Unknown",legalIdentityVerified:false,requiresHumanReview:true,researchStatus:"no_exact_name",suggestedCompanyNumber:null,district:"SA11",phone:"01632960445",domain:"example.com",website:"",site:"Fictional Works, SA11 1AA"};
  fusionData={format:"atlas-fusion-v1",source:"Overture Maps Places",retrievedDate:today,companySnapshotDate:today,bounds:[-4.06,51.55,-3.64,51.72],count:1,records:[site]};
  const {p:fusionPage,errors:fusionErrors}=await create();await atlas(fusionPage);
- await fusionPage.locator("[data-fusion-site]").waitFor();
+ await fusionPage.locator("[data-fusion-site]").waitFor();assert.equal(await fusionPage.locator("#atlas-one-query").inputValue(),"");assert.match(await fusionPage.locator("#atlas-fusion").innerText(),/Suggested businesses/);
  assert.equal(await fusionPage.locator("[data-fusion-site] a[href^=tel]").count(),0);
  await fusionPage.locator("#atlas-one-query").fill("manufacturers in Neath");await fusionPage.locator("#atlas-one-query").press("Enter");
  await fusionPage.locator("[data-fusion-site]").waitFor();assert.equal(await fusionPage.locator(".atlas-admin[open]").count(),0);
@@ -83,7 +83,7 @@ try{
  fail=false;await fusionPage.locator("[data-fusion-save]").click();await fusionPage.locator("[data-fusion-site]").filter({hasText:"Saved for research"}).waitFor();assert.equal(version,3);
  assert.equal(Object.keys(JSON.parse(raw).settings.atlasSiteSaved).length,1);
  for(const k of ["companies","sites","contacts","activities","tasks","opportunities"])assert.equal(JSON.parse(raw)[k].length,0);
- await atlas(fusionPage);await fusionPage.locator("[data-fusion-site]").filter({hasText:"Saved for research"}).waitFor();
+ fusionData=null;await atlas(fusionPage);await fusionPage.locator("#atlas-fusion").getByText("Using saved mapped sites",{exact:false}).waitFor();await fusionPage.getByText("Saved research sites · 1",{exact:true}).click();await fusionPage.locator("[data-fusion-reopen]").click();await fusionPage.locator("[data-fusion-site]").filter({hasText:"Saved for research"}).waitFor();
  assert.equal(await fusionPage.locator("[data-fusion-save]").count(),0);assert.equal(await fusionPage.evaluate(()=>document.documentElement.scrollWidth>innerWidth+3),false);
  assert.deepEqual(fusionErrors,[]);assert.equal(version,3);
  console.log("ATLAS FUSION FAILURE BROWSER PASSED: no company catalogue, no AI, one query, one save, failed write rolled back, reopened saved site, no duplicate records, mobile width.");
