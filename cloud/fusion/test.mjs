@@ -1,5 +1,5 @@
 import "./field-tests.mjs";
-import {postcode,foodRows,companyRows,discover} from "./atlas.mjs";
+import {postcode,foodRows,companyRows,discover,atlasSearch} from "./atlas.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
@@ -164,4 +164,43 @@ test("Catalogue shortlist is read-only, exact district and no AI network depende
  assert.equal((await worker.fetch(req("/api/fusion/catalogue?postcode=SA11","GET",undefined,"wrong"),env)).status,401);
  assert.equal((await worker.fetch(req("/api/fusion/catalogue?postcode=SA11"),env)).status,200);
  assert.equal((await worker.fetch(req("/api/fusion/neural/warm","POST"),env)).status,503);
+});
+
+test("readiness distinguishes actual schema and missing catalogue from an AI binding; makes zero inference calls",async()=>{
+ const {db,sql}=makeDB();let calls=0;
+ const env={DB:db,FUSION_TEST_TOKEN:token,AI:{run:async()=>{calls++;throw Error("No inference permitted in health");}}};
+ let r=await worker.fetch(req("/health"),env);assert.equal(r.status,200);let h=await r.json();
+ assert.equal(h.aiConfigured,true);assert.equal(h.aiInference,"not-tested");assert.equal(h.aiStatus,"disabled-free-plan-unconfirmed");assert.equal(h.catalogue.status,"schema-missing");
+ env.FREE_PLAN_CONFIRMED="yes";
+ for(const file of ["0004_atlas_catalogue.sql","0005_neural_cache.sql","0006_atlas_field_memory.sql"])sql.exec(readFileSync(new URL("./migrations/"+file,import.meta.url),"utf8"));
+ h=await (await worker.fetch(req("/health"),env)).json();
+ assert.equal(h.aiStatus,"configured-not-verified");assert.equal(h.catalogue.status,"not-published");assert.equal(h.neuralCacheInstalled,true);assert.equal(h.fieldMemoryInstalled,true);assert.equal(calls,0);sql.close();
+});
+test("legacy Atlas: full postcode must be independently verified even when district is cached; bounded calls",async()=>{
+ const {db,sql}=makeDB();sql.exec(readFileSync(new URL("./migrations/0003_atlas_postcode.sql",import.meta.url),"utf8"));
+ const now=()=>new Date("2026-12-04T10:00:00Z"),stamp="2026-12-04T09:00:00Z";
+ const payload={district:"SA11",checkedAt:stamp,sources:[{name:"Synthetic register",status:"live"}],prospects:[]};
+ sql.prepare("INSERT INTO fusion_atlas_cache(district,payload,checked_at) VALUES(?,?,?)").run("SA11",JSON.stringify(payload),stamp);
+ let calls=0;const fetcher=async url=>{calls++;assert.ok(url.includes("/postcodes/"));return Response.json({result:{postcode:"SA11 1AA",admin_district:"Neath Port Talbot"}})};
+ assert.equal((await atlasSearch("SA11",{DB:db},{now,fetcher})).cached,true);assert.equal(calls,0);
+ assert.equal((await atlasSearch("SA11 1AA",{DB:db},{now,fetcher})).status,200);assert.equal(calls,1);
+ assert.equal((await atlasSearch("SA11 9ZZ",{DB:db},{now,fetcher})).status,400);assert.equal(calls,2);
+ const outside=async()=>Response.json({result:{postcode:"SA11 1AA",admin_district:"Outside territory"}});
+ assert.equal((await atlasSearch("SA11 1AA",{DB:db},{now,fetcher:outside})).status,400);
+ sql.prepare("UPDATE fusion_atlas_budget SET calls=15 WHERE day=?").run("2026-12-04");
+ assert.equal((await atlasSearch("SA11 1AA",{DB:db},{now,fetcher})).status,429);assert.equal(calls,2);sql.close();
+});
+test("legacy Atlas: stale district data stays available when daily cap is exhausted or upstream fails, with explicit age and warning",async()=>{
+ const {db,sql}=makeDB();sql.exec(readFileSync(new URL("./migrations/0003_atlas_postcode.sql",import.meta.url),"utf8"));
+ const now=()=>new Date("2026-12-04T10:00:00Z"),stamp="2026-12-02T09:00:00Z";
+ const payload={district:"SA11",checkedAt:stamp,sources:[{name:"Synthetic register",status:"live"}],prospects:[]};
+ sql.prepare("INSERT INTO fusion_atlas_cache(district,payload,checked_at) VALUES(?,?,?)").run("SA11",JSON.stringify(payload),stamp);
+ sql.prepare("INSERT INTO fusion_atlas_budget(day,calls) VALUES(?,?)").run("2026-12-04",15);
+ let calls=0;const fetcher=async()=>{calls++;throw Error("Fixture upstream failure")};
+ let r=await atlasSearch("SA11",{DB:db},{now,fetcher});assert.equal(r.status,200);assert.equal(r.stale,true);assert.equal(r.checkedAt,stamp);assert.match(r.warning,/previously researched/);assert.equal(calls,0);
+ assert.equal((await atlasSearch("CF31",{DB:db},{now,fetcher})).status,429);
+ sql.prepare("UPDATE fusion_atlas_budget SET calls=0 WHERE day=?").run("2026-12-04");
+ r=await atlasSearch("SA11",{DB:db},{now,fetcher});assert.equal(r.stale,true);assert.equal(r.checkedAt,stamp);assert.equal(calls,1);
+ assert.equal(sql.prepare("SELECT checked_at FROM fusion_atlas_cache WHERE district='SA11'").get().checked_at,stamp);
+ sql.close();
 });
