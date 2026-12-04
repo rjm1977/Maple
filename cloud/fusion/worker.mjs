@@ -1,3 +1,5 @@
+import {warmNeural} from "./neural.mjs";
+import {catalogueShortlist} from "./catalogue-neural.mjs";
 import {atlasPage} from "./atlas-page.mjs";
 import {demoPage} from "./demo-page.mjs";
 import {demoRequest} from "./demo.mjs";
@@ -24,6 +26,12 @@ export default {async fetch(request,env){
   try{await env.DB.prepare("SELECT revision FROM fusion_state WHERE id=1").first();await env.DB.prepare("SELECT day FROM fusion_ai_usage LIMIT 1").first();await env.DB.prepare("SELECT id FROM fusion_jobs LIMIT 1").first();return response({storage:"reachable",aiConfigured:!!(env.AI||env.GROQ_API_KEY),freePlanConfirmed:env.FREE_PLAN_CONFIRMED==="yes",mode:"protected-migration-pilot"});}catch{return response({storage:"unavailable"},503);}
  }
  if(path==="/api/state")return stateRequest(request,env.DB);
+ if(path==="/api/fusion/catalogue"&&request.method==="GET"){
+  try{const q=new URL(request.url).searchParams;const {status,...body}=await catalogueShortlist(env.DB,q.get("postcode"),Number(q.get("page")||0));return response(body,status);}catch{return response({error:"Catalogue unavailable"},503);}
+ }
+ if(path==="/api/fusion/neural/warm"&&request.method==="POST"){
+  try{const {status,...body}=await warmNeural(env);return response(body,status);}catch{return response({error:"Neural maintenance unavailable"},503);}
+ }
  if(path==="/api/fusion/ai"&&request.method==="POST"){
   if(!request.headers.get("content-type")?.startsWith("application/json"))return response({error:"JSON required"},415);
   const reader=request.body?.getReader();if(!reader)return response({error:"Missing body"},400);
