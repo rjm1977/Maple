@@ -18,7 +18,8 @@
   },
   "git": {
     "deploymentEnabled": {
-      "test/fsi-engineering": false
+      "test/fsi-engineering": false,
+      "test/atlas-one": false
     }
   }
 }

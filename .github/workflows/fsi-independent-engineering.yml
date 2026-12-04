@@ -1,7 +1,7 @@
 name: Maple Workshop engineering
 on:
   push:
-    branches: [test/fsi-engineering]
+    branches: [test/fsi-engineering, test/atlas-one]
   workflow_dispatch:
 permissions:
   contents: read
@@ -139,3 +139,21 @@ jobs:
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY || secrets.MAPLE }}
         run: node scripts/cortex-live-evaluation.mjs
+
+  atlas-one:
+    name: Atlas One ranking and Chromium journey
+    if: github.ref == 'refs/heads/test/atlas-one'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: npm ci --no-audit --no-fund
+      - run: node --test tests/atlas-one.test.mjs
+      - run: node scripts/package-vercel-preview.mjs
+      - run: npm install --no-save --package-lock=false playwright-core@1.50.1 @sparticuz/chromium@133.0.0
+      - run: node scripts/atlas-quick-browser.mjs

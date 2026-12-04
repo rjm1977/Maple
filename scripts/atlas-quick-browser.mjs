@@ -27,13 +27,13 @@ const create=async()=>{
  const p=await c.newPage();p.setDefaultTimeout(7000);const errors=[];p.on("pageerror",e=>errors.push(e.message));return {p,errors};
 };
 const today=new Date().toISOString().slice(0,10),row={companyNumber:"00001234",name:"Fictional Atlas Fabricators Ltd",registeredOfficeDistrict:"SA11",sicCodes:["25110"],premisesVerified:false,buyingIntent:"Unknown"};
-const atlas=async p=>{await p.goto(home);await p.locator(".daily-quick").getByRole("button",{name:"Find prospects",exact:true}).click();await p.locator("#atlas-file").waitFor({state:"attached"});};
+const atlas=async p=>{await p.goto(home);if(await p.locator("#mobile-menu").isVisible())await p.locator("#mobile-menu").click();await p.locator('#sidebar [data-view="atlas"]').click();await p.locator("#atlas-file").waitFor({state:"attached"});};
 const select=async p=>p.locator("[data-atlas-check]").first().click();
 const save=async p=>p.locator("[data-atlas-check-save]").click();
 try{
  const {p,errors}=await create();await atlas(p);
  await p.locator("#atlas-file").setInputFiles({name:"atlas-fixture.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({format:"fsi-atlas-v1",sourceDate:today,count:1,malformedRows:0,records:[row]}))});
- await p.locator("[data-atlas-check]").first().waitFor();
+ await p.locator("[data-atlas-check]").first().waitFor();assert.equal(await p.locator("#atlas-one-query").count(),1);assert.equal(await p.locator("#modal.open").count(),0);
  const link=await p.getByRole("link",{name:"Maps ↗",exact:true}).getAttribute("href");
  assert.equal(new URL(link).searchParams.get("query"),row.name+" SA11");assert.equal(version,0);
  await select(p);
@@ -61,5 +61,5 @@ try{
  assert.deepEqual([...paths],[integratedPreviewPath]);assert.equal(version,2);assert.deepEqual([...errors,...otherErrors],[]);
  const noOverflow=await other.locator("#modal .modal").evaluate(el=>el.getBoundingClientRect().right<=innerWidth+2);
  assert.ok(noOverflow);
- console.log("PASS on mobile: My Work shortcut, Maps URL, no calls for listed-only, failed save retains input, confirmed call/directions, saved check in a fresh browser, no CRM records created.");
+ console.log("PASS on mobile: dedicated Atlas navigation, one search, Maps URL, no calls for listed-only, failed save retains input, confirmed call/directions, saved check in a fresh browser, no CRM records created.");
 }finally{await browser.close();}
