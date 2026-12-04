@@ -1,4 +1,5 @@
 import {fieldSearch,fieldDecision,fieldMemory} from "./atlas-field.mjs";
+import {groqProof,groqProofStatus} from "./groq-proof.mjs";
 import {atlasSearch,postcode} from "./atlas.mjs";
 // Deliberately isolated synthetic trial. No arbitrary customer inputs, AI calls or CRM writes.
 const security={"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"};
@@ -29,6 +30,11 @@ export async function demoRequest(request,env){
  }
  if(!await auth(request,env))return json({error:"Enter the trial invitation code"},401);
  try{
+  if(path==="/demo/ai-proof"&&request.method==="GET")return json(await groqProofStatus(env.DB));
+  if(path==="/demo/ai-proof"&&request.method==="POST"){
+   const b=await tinyBody(request);if(!b||typeof b!=="object"||Array.isArray(b)||Object.keys(b).length!==0)return json({error:"Fixed synthetic check only."},400);
+   const {status,...data}=await groqProof(env);return json(data,status);
+  }
   if(path==="/demo/field/search"&&request.method==="POST"){
    const b=await tinyBody(request);if(!b||typeof b!=="object"||Array.isArray(b))return json({error:"Invalid search"},400);
    const {status,...data}=await fieldSearch(env.DB,b);return json(data,status);
