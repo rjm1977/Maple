@@ -1,0 +1,68 @@
+name: Atlas catalogue recovery
+on:
+  push:
+    branches: [feature/maple-fusion-cloud]
+    paths:
+      - 'scripts/atlas_cloud_*.py'
+      - 'scripts/atlas_cloud_pack.mjs'
+      - 'cloud/fusion/migrations/0004_atlas_catalogue.sql'
+      - '.github/workflows/atlas-catalogue-recovery.yml'
+permissions:
+  contents: read
+concurrency:
+  group: atlas-catalogue-recovery
+  cancel-in-progress: true
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Test original-scale packing, safety and exact territory
+        run: python3 scripts/atlas_cloud_test.py
+  stage:
+    needs: validate
+    if: contains(github.event.head_commit.message, '[atlas-catalogue-stage]') && !contains(github.event.head_commit.message, '[atlas-catalogue-publish]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ONSPD_ARCHIVE_URL: ${{ vars.ONSPD_ARCHIVE_URL }}
+      ONSPD_ARCHIVE_SHA256: ${{ vars.ONSPD_ARCHIVE_SHA256 }}
+      ONSPD_MONTH: ${{ vars.ONSPD_MONTH }}
+      ATLAS_FREE_PLAN_CONFIRMED: ${{ vars.ATLAS_FREE_PLAN_CONFIRMED }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      ATLAS_D1_DATABASE_ID: ${{ vars.ATLAS_D1_DATABASE_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.ATLAS_D1_IMPORT_TOKEN }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Confirm free-plan permission and required source configuration
+        run: |
+          python3 - <<'PY'
+          import os,sys
+          names=['ONSPD_ARCHIVE_URL','ONSPD_ARCHIVE_SHA256','ONSPD_MONTH','CLOUDFLARE_ACCOUNT_ID','ATLAS_D1_DATABASE_ID','CLOUDFLARE_API_TOKEN']
+          missing=[n for n in names if not os.environ.get(n)]
+          if missing or os.environ.get('ATLAS_FREE_PLAN_CONFIRMED')!='yes':
+              sys.exit('Import disabled; configure reviewed source, scoped credential and confirmed free plan. Missing: '+', '.join(missing))
+          PY
+      - name: Retrieve official postcode boundary file once
+        run: python3 scripts/atlas_cloud_ons.py
+      - name: Build regional Companies House data on temporary cloud runner
+        run: |
+          python3 scripts/atlas_cloud_recover.py --ons-csv "$RUNNER_TEMP/onspd.csv" --ons-month "$ONSPD_MONTH" --ons-sha256 "$(cat "$RUNNER_TEMP/onspd.sha256")" --output "$RUNNER_TEMP/atlas.json" --territory-version-file "$RUNNER_TEMP/territory-version"
+      - name: Prepare bounded immutable district pages
+        run: node scripts/atlas_cloud_pack.mjs "$RUNNER_TEMP/atlas.json" "$(cat "$RUNNER_TEMP/territory-version")" "$RUNNER_TEMP/atlas-cloud.json"
+      - name: Stage and verify D1 pages, never activate
+        run: python3 scripts/atlas_cloud_stage.py "$RUNNER_TEMP/atlas-cloud.json"
+      - name: Remove temporary source data
+        if: always()
+        run: rm -f "$RUNNER_TEMP/onspd.zip" "$RUNNER_TEMP/onspd.csv" "$RUNNER_TEMP/onspd.sha256" "$RUNNER_TEMP/atlas.json" "$RUNNER_TEMP/atlas-cloud.json" "$RUNNER_TEMP/territory-version"
