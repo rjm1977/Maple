@@ -3,7 +3,10 @@ No automatic deploy. D1 access uses a restricted secret, not a repository value.
 """
 import argparse,datetime,hashlib,json,os,re,urllib.request
 from pathlib import Path
-from atlas_cloud_runtime import recovery_path
+try:
+    from .atlas_cloud_runtime import recovery_path
+except ImportError:
+    from atlas_cloud_runtime import recovery_path
 def sha(s):return hashlib.sha256(s.encode()).hexdigest()
 def compact(x):return json.dumps(x,ensure_ascii=False,separators=(",",":"))
 def validate(m):
