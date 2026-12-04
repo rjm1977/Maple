@@ -1,0 +1,21 @@
+name: Maple Atlas prospect quality
+on:
+  push:
+    branches: [feature/maple-fusion-cloud]
+    paths: ['src/atlas-quality.js','scripts/atlas-quality-test.mjs','scripts/maple-fsa-sites*.py','.github/workflows/maple-quality.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: node scripts/atlas-quality-test.mjs
+      - run: python3 scripts/maple-fsa-sites-test.py
+      - run: python3 -m py_compile scripts/maple-preserve-public-knowledge.py scripts/maple-fsa-sites.py

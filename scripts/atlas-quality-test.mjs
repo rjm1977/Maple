@@ -1,0 +1,16 @@
+import assert from "node:assert/strict";
+import {atlasQuality,atlasShortlist} from "../src/atlas-quality.js";
+const legal=(id,name,sicCodes)=>({id,name,sicCodes,district:"SA11",registered:true,identityHold:true});
+const site=(id,name,evidenceType="first-party",extra={})=>({id,name,evidenceType,district:"SA11",postcode:"SA11 4SR",address:"Industrial estate",phone:"01639711144",url:"https://example.com",priority:9,...extra});
+const good=legal("a","Example Fabrication Ltd",["25110"]),warehouse=legal("w","Example Warehousing Ltd",["52103"]);
+const weak=[legal("b","Example Holdings Ltd",["52103"]),legal("c","Example Agency Ltd",["46190"]),legal("d","Example Online Ltd",["46900"]),legal("e","Example Consulting Ltd",["25110"]),legal("f","Example Road Haulage Ltd",["49410"]),legal("g","Example Transport Services Ltd",["52290"]),legal("h","Example Repair Ltd",["33120"])];
+assert(weak.every(r=>atlasQuality(r).tier===0));assert.equal(atlasQuality(good).tier,1);
+assert.equal(atlasQuality(site("x","Conflict","first-party",{identityHold:true})).tier,0);
+assert.equal(atlasQuality(site("x","Closed","first-party",{operatingStatus:"closed"})).tier,0);
+const listed=site("l","Example Food Factory","fsa-industrial",{phone:""}),first=site("s","Example Engineering"),duplicate=legal("ld","Example Food Factory Ltd",["10890"]);
+const a=atlasShortlist([good,warehouse,...weak,listed,first,duplicate],"SA11 4SR");assert.deepEqual(a.shown.map(r=>r.id),["s","l"]);assert.equal(a.mode,"site");
+const b=atlasShortlist([good,warehouse,...weak],"SA11");assert.deepEqual(b.shown.map(r=>r.id),["w","a"]);assert.equal(b.mode,"research");
+const c=atlasShortlist(weak,"SA11");assert.equal(c.shown.length,0);
+const d=atlasShortlist([first,listed,good],"SA11",new Set(["s"]));assert.deepEqual(d.shown.map(x=>x.id),["l"]);
+const many=Array.from({length:1000},(_,i)=>legal("n"+i,"Example Fabrication "+i,["25110"]));assert.equal(atlasShortlist(many,"SA11").shown.length,3);
+console.log("QUALITY_GATE "+JSON.stringify({pass:true,weakSuppressed:weak.length,duplicateSuppressed:true,conflictsSuppressed:true,siteFirst:true,noPadding:true,maxVisible:3,scale:1000}));
