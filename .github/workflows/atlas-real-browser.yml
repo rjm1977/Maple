@@ -1,0 +1,28 @@
+name: Maple Workshop real Companies House Atlas browser
+on:
+  push:
+    branches: [test/fsi-engineering]
+    paths: ['scripts/atlas-real-browser.mjs','scripts/atlas_bulk.py','.github/workflows/atlas-real-browser.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  live-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Retrieve actual official snapshot and export locally
+        run: python3 -u scripts/atlas_bulk.py --live --browser-export "$RUNNER_TEMP/atlas-real.json"
+      - name: Actual FSI Chromium, real catalogue, read-only isolated CRM
+        env:
+          ATLAS_REAL_FILE: ${{ runner.temp }}/atlas-real.json
+        run: node scripts/atlas-real-browser.mjs
+      - name: Discard real catalogue
+        if: always()
+        run: rm -f "$RUNNER_TEMP/atlas-real.json"

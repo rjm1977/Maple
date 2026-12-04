@@ -104,7 +104,7 @@ def build(paths,output,source_date):
         print("MAPLE ATLAS BUILD "+json.dumps(result),flush=True);return result
     finally:
         if os.path.exists(tmp):os.unlink(tmp)
-def live():
+def live(export_path=None):
     opener=build_opener(SameOrigin())
     try:
         date,urls=catalogue_parts(fetch(opener,CATALOGUE))
@@ -121,8 +121,12 @@ def live():
             p=Path(d)/f"part{i+1}.zip";size,sha=fetch(opener,url,p);print("MAPLE ATLAS DOWNLOAD",i+1,"bytes",size,"sha256",sha,flush=True);paths.append(p)
         r=build(paths,Path(d)/"atlas.sqlite",date)
         assert r["scanned"]>1_000_000 and r["uniqueCandidates"]>0 and r["parts"]==len(urls)
-        print("MAPLE ATLAS LIVE ALL PARTS PROCESSED; explicit malformed and conflicting row exclusions; all files discarded; no raw records published",flush=True)
+        if export_path:
+            from export_atlas import export_atlas
+            export_atlas(Path(d)/"atlas.sqlite",export_path)
+        print("MAPLE ATLAS LIVE ALL PARTS PROCESSED; explicit malformed and conflicting row exclusions; raw archives discarded; no records published",flush=True)
 if __name__=="__main__":
-    parser=argparse.ArgumentParser();parser.add_argument("--live",action="store_true");args=parser.parse_args()
+    parser=argparse.ArgumentParser();parser.add_argument("--live",action="store_true");parser.add_argument("--browser-export");args=parser.parse_args()
     if not args.live or os.environ.get("GITHUB_ACTIONS")!="true":raise SystemExit("Live lab only; use build() for local files")
-    live()
+    if args.browser_export and not Path(args.browser_export).resolve().is_relative_to(Path(os.environ["RUNNER_TEMP"]).resolve()):raise SystemExit("Export must stay inside runner temporary directory")
+    live(args.browser_export)
