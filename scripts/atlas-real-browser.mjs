@@ -11,9 +11,11 @@ import {execFileSync} from "node:child_process";
 import {performance} from "node:perf_hooks";
 import {EMPTY} from "../src/api/state-contract.js";
 import {createAtlasCatalogueHandler} from "./atlas-catalogue-handler.mjs";
+import {createFusionHandler} from "./atlas-fusion-handler.mjs";
 if(process.env.GITHUB_ACTIONS!=="true"||!process.env.ATLAS_REAL_FILE)throw Error("Workshop live catalogue required");
 const raw=await readFile(process.env.ATLAS_REAL_FILE),catalogue=JSON.parse(raw);
 assert.ok(catalogue.count>10000&&catalogue.records.length===catalogue.count);
+const fusion=process.env.ATLAS_FUSION_FILE?JSON.parse(await readFile(process.env.ATLAS_FUSION_FILE)):null,siteHandler=createFusionHandler(async()=>fusion);
 const state=structuredClone(EMPTY),shared=createAtlasCatalogueHandler(async()=>catalogue);let sharedReads=0;
 const sector=c=>Number(c.slice(0,2))>=10&&Number(c.slice(0,2))<=33?"manufacturing":c.startsWith("46")?"wholesale":c.startsWith("38")?"waste":"logistics";
 const expected=(district,kind)=>catalogue.records.filter(r=>r.registeredOfficeDistrict===district&&(kind==="all"||r.sicCodes.some(c=>sector(c)===kind)));
@@ -27,6 +29,7 @@ try{
  const require=createRequire(join(temp,"package.json")),pw=require("playwright-core"),chromium=require("@sparticuz/chromium");
  server=createServer(async(req,res)=>{try{
   const path=new URL(req.url,"http://localhost").pathname;
+  if(path==="/api/atlas-fusion")return siteHandler(req,res);
   if(path==="/api/atlas-catalogue"){sharedReads++;return shared(req,res);}
   if(path==="/api/state"){
    if(req.method!=="GET"){writes++;res.writeHead(403);return res.end(JSON.stringify({error:"Read-only workshop"}));}
@@ -55,6 +58,7 @@ try{
  }
  const journeyStart=performance.now();await page.locator("#atlas-one-query").fill("warehouses in Neath");await page.locator("#atlas-one-query").press("Enter");const neathExpected=expected("SA10","logistics").length+expected("SA11","logistics").length;assert.ok(neathExpected>0);assert.match(await page.locator("#atlas-body").innerText(),new RegExp(neathExpected.toLocaleString("en-GB")+" matches"));assert.equal(await page.locator("#modal.open").count(),0);assert.equal(await page.locator(".atlas-admin[open]").count(),0);assert.ok(performance.now()-journeyStart<30000);console.log("ATLAS FRICTION REAL "+JSON.stringify({task:"warehouses in Neath",inputs:1,submitActions:1,extraDialogs:0,manualUploads:0,matches:neathExpected,elapsedMs:Math.round(performance.now()-journeyStart)}));
  await page.locator("#atlas-one-query").fill("find manufacturers near me");await page.locator("#atlas-one-query").press("Enter");assert.match(await page.locator("#atlas-body").innerText(),/Atlas does not know your current location/);assert.equal(await page.locator("article.atlas-card").count(),0);
+ if(fusion){const start=performance.now();await page.locator("#atlas-one-query").fill("");await page.locator("#atlas-one-query").press("Enter");await page.locator("[data-fusion-site]").first().waitFor();assert.equal(await page.locator("[data-fusion-site]").count(),5);assert.equal(await page.locator("[data-fusion-site] a[href^=tel]").count(),0);assert.ok(await page.locator("[data-fusion-site]").filter({hasText:"Listed phone:"}).count()>0);assert.equal(await page.locator(".atlas-admin[open]").count(),0);console.log("ATLAS FUSION REAL BROWSER "+JSON.stringify({siteCards:5,elapsedMs:Math.round(performance.now()-start),crmWrites:writes,manualUploads:0}));}
  await page.locator("#atlas-one-query").fill(sample.companyNumber);await page.locator("#atlas-one-form button").click();assert.equal(await page.locator("[data-atlas-pick]").count(),1);
  assert.match(await page.locator("#atlas-body").innerText(),/possible existing account/);await page.locator("[data-atlas-pick]").click();assert.equal(await page.locator("#atlas-account option[value=lab-account]").count(),1);assert.equal(await page.locator("#atlas-account option[value=new]").count(),0);
  await page.locator("#modal [data-close]").first().click();

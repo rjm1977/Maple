@@ -2,7 +2,7 @@ name: Maple Workshop real Companies House Atlas browser
 on:
   push:
     branches: [test/fsi-engineering, test/atlas-one]
-    paths: ['scripts/atlas-real-browser.mjs','scripts/atlas_bulk.py','.github/workflows/atlas-real-browser.yml']
+    paths: ['scripts/atlas-real-browser.mjs','scripts/atlas_fusion.py','scripts/atlas_fusion_test.py','src/atlas-fusion.js','scripts/atlas_bulk.py','.github/workflows/atlas-real-browser.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,10 +19,17 @@ jobs:
           node-version: "24"
       - name: Retrieve actual official snapshot and export locally
         run: python3 -u scripts/atlas_bulk.py --live --browser-export "$RUNNER_TEMP/atlas-real.json"
+      - name: Build real site-first contact evidence (no CRM import)
+        run: |
+          python -m pip install --disable-pip-version-check overturemaps==2.1.1
+          python3 scripts/atlas_fusion_test.py
+          timeout 150 overturemaps download --bbox=-4.06,51.55,-3.64,51.72 --type=place -f geojson -o "$RUNNER_TEMP/atlas-fusion-places.geojson"
+          python3 scripts/atlas_fusion.py "$RUNNER_TEMP/atlas-real.json" "$RUNNER_TEMP/atlas-fusion-places.geojson" "$RUNNER_TEMP/atlas-fusion.json"
       - name: Actual FSI Chromium, real catalogue, read-only isolated CRM
         env:
           ATLAS_REAL_FILE: ${{ runner.temp }}/atlas-real.json
+          ATLAS_FUSION_FILE: ${{ runner.temp }}/atlas-fusion.json
         run: node scripts/atlas-real-browser.mjs
       - name: Discard real catalogue
         if: always()
-        run: rm -f "$RUNNER_TEMP/atlas-real.json"
+        run: rm -f "$RUNNER_TEMP/atlas-real.json" "$RUNNER_TEMP/atlas-fusion-places.geojson" "$RUNNER_TEMP/atlas-fusion.json"
