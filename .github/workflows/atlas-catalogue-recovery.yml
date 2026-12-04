@@ -13,6 +13,33 @@ concurrency:
   group: atlas-catalogue-recovery
   cancel-in-progress: true
 jobs:
+  connection-check:
+    if: contains(github.event.head_commit.message, '[atlas-connection-check]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Read-only connection verification
+        env:
+          IMPORT_TOKEN: ${{ secrets.ATLAS_D1_IMPORT_TOKEN }}
+          FREE_PLAN: ${{ vars.ATLAS_FREE_PLAN_CONFIRMED }}
+        run: |
+          python3 - <<'PY'
+          import json,os,sys,urllib.request,urllib.error
+          token=os.environ.get('IMPORT_TOKEN')
+          if not token:
+              sys.exit('ATLAS_D1_IMPORT_TOKEN not available to this workflow.')
+          url='https://api.cloudflare.com/client/v4/accounts/1d250ebb2808965de8dff373dfe1f6d3/d1/database/3ad60aa3-64df-4987-85c0-35b2857ef871/query'
+          req=urllib.request.Request(url,data=json.dumps({'sql':'SELECT COUNT(*) AS n FROM atlas_catalogue_manifest'}).encode(),headers={'Authorization':'Bearer '+token,'Content-Type':'application/json'},method='POST')
+          try:
+              with urllib.request.urlopen(req,timeout=20) as response: result=json.load(response)
+              if not result.get('success'): sys.exit('D1 rejected the read-only query.')
+              print('PASS: scoped credential can read Atlas catalogue database; no writes performed.')
+              print('Free-plan flag configured:',os.environ.get('FREE_PLAN')=='yes')
+          except urllib.error.HTTPError as e:
+              sys.exit('D1 read-only credential check failed: HTTP '+str(e.code))
+          except urllib.error.URLError:
+              sys.exit('D1 connection unavailable.')
+          PY
   validate:
     runs-on: ubuntu-latest
     timeout-minutes: 5
