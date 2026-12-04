@@ -32,6 +32,12 @@ class Tests(unittest.TestCase):
         row={"CompanyName":"Fixture Limited","CompanyNumber":"12345678","CompanyStatus":"Active","RegAddress.PostCode":"SA11 1AA","SICCode.SicText_1":"52101 - Warehousing"}
         self.assertEqual(selector(allowed)(row)["registeredOfficeDistrict"],"SA11")
         self.assertIsNone(selector(allowed)(dict(row,**{"RegAddress.PostCode":"SA11 1AB"})))
+    def test_ons_november_2026_schema(self):
+        header="pcd7,pcd8,pcds,doterm,lad26cd\n"
+        data=header+"SA111AA,SA11 1AA,SA11 1AA,,W06000012\nSA111AB,SA11 1AB,SA11 1AB,,W06000003\nSA111AC,SA11 1AC,SA11 1AC,202611,W06000012\n"
+        self.assertEqual(territory(io.StringIO(data)),{"SA111AA"})
+        with self.assertRaises(ValueError):
+            territory(io.StringIO("pcds,doterm,lad26cd,oslaua\nSA11 1AA,,W06000012,W06000003\n"))
     def test_scale_and_idempotency(self):
         districts=["SA"+str(i) for i in range(1,20)]+["CF"+str(i) for i in range(10,49)]+["NP"+str(i) for i in range(4,27)]+["BS"+str(i) for i in range(1,37)]
         records=[record(i+1,districts[i%len(districts)]) for i in range(19577)]
