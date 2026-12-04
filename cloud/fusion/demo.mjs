@@ -1,3 +1,4 @@
+import {atlasSearch,postcode} from "./atlas.mjs";
 // Deliberately isolated synthetic trial. No arbitrary customer inputs, AI calls or CRM writes.
 const security={"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"};
 const json=(data,status=200)=>Response.json(data,{status,headers:security});
@@ -27,6 +28,21 @@ export async function demoRequest(request,env){
  }
  if(!await auth(request,env))return json({error:"Enter the trial invitation code"},401);
  try{
+  if(path==="/demo/atlas"&&request.method==="POST"){
+   const b=await tinyBody(request);const {status,...data}=await atlasSearch(b?.postcode,env);return json(data,status);
+  }
+  if(path==="/demo/atlas/saved"&&request.method==="GET"){
+   const r=await env.DB.prepare("SELECT payload,saved_at FROM fusion_atlas_saved ORDER BY saved_at DESC LIMIT 100").all();
+   return json({prospects:r.results.map(x=>({...JSON.parse(x.payload),savedAt:x.saved_at}))});
+  }
+  if(path==="/demo/atlas/save"&&request.method==="POST"){
+   const b=await tinyBody(request),p=postcode(b?.district);if(!p||typeof b?.id!=="string"||!/^(fsa:\d+|ch:[A-Z0-9]{8})$/.test(b.id))return json({error:"Invalid prospect"},400);
+   const row=await env.DB.prepare("SELECT payload FROM fusion_atlas_cache WHERE district=?").bind(p.district).first();
+   const found=row?JSON.parse(row.payload).prospects.find(x=>x.id===b.id):null;if(!found)return json({error:"Prospect no longer in the verified shortlist. Search again."},404);
+   const r=await env.DB.prepare("INSERT INTO fusion_atlas_saved(id,district,payload,saved_at) SELECT ?,?,?,? WHERE (SELECT count(*) FROM fusion_atlas_saved)<100 ON CONFLICT(id) DO NOTHING").bind(found.id,p.district,JSON.stringify(found),new Date().toISOString()).run();
+   const saved=await env.DB.prepare("SELECT id FROM fusion_atlas_saved WHERE id=?").bind(found.id).first();if(!saved)return json({error:"Trial shortlist is full."},409);
+   return json({saved:true,alreadySaved:r.meta?.changes===0});
+  }
   if(path==="/demo/state"&&request.method==="GET")return json(await state(env.DB));
   if(path==="/demo/advance"&&request.method==="POST"){
    const b=await tinyBody(request);if(!Number.isSafeInteger(b?.revision)||b.revision<0)return json({error:"Invalid version"},400);
