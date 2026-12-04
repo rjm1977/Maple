@@ -5,6 +5,7 @@ Only district, registered company identity and SIC are retained, not home/street
 import argparse,csv,hashlib,json,os,re
 from pathlib import Path
 import atlas_bulk
+from atlas_cloud_runtime import recovery_path
 from companies_house_filter import select as original_select
 # Existing territory: South/West Wales, Powys, Bristol, South Gloucestershire, Herefordshire.
 # Retain existing Atlas postcode prefixes; never silently extend geography.
@@ -35,10 +36,7 @@ def main():
     p.add_argument("--ons-sha256",required=True);p.add_argument("--output",required=True)
     p.add_argument("--territory-version-file",required=True)
     a=p.parse_args()
-    if os.environ.get("GITHUB_ACTIONS")!="true":raise SystemExit("Live recovery only in disposable cloud runner")
-    root=Path(os.environ["RUNNER_TEMP"]).resolve()
-    for f in [a.ons_csv,a.output,a.territory_version_file]:
-        if not Path(f).resolve().is_relative_to(root):raise ValueError("All data files must remain in runner temp")
+    for f in [a.ons_csv,a.output,a.territory_version_file]:recovery_path(f)
     if not re.fullmatch(r"20\d{2}-(0[1-9]|1[0-2])",a.ons_month):raise ValueError("Invalid ONS release month")
     h=hashlib.sha256()
     with open(a.ons_csv,"rb") as f:
