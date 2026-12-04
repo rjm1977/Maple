@@ -8,12 +8,14 @@ async function equal(a,b){
 }
 export default {async fetch(request,env){
  const path=new URL(request.url).pathname;
+ // Public liveness reveals no configuration, credentials, data or quota-consuming calls.
+ if(path==="/"&&request.method==="GET")return response({app:"Maple Fusion",release:"cloud-pilot-1",mode:"protected API pilot",live:true});
  // This is a protected migration pilot API, not a public customer workspace.
  // Long-lived token is for server-to-server smoke checks only, never browser storage.
  const token=request.headers.get("authorization")||"";
  if(!env.FUSION_TEST_TOKEN||env.FUSION_TEST_TOKEN.length<32||!(await equal(token,"Bearer "+env.FUSION_TEST_TOKEN)))return response({error:"Unauthorized"},401);
  if(path==="/health"&&request.method==="GET"){
-  try{await env.DB.prepare("SELECT 1 AS ok").first();return response({storage:"reachable",aiConfigured:!!(env.AI||env.GROQ_API_KEY),freePlanConfirmed:env.FREE_PLAN_CONFIRMED==="yes",mode:"protected-migration-pilot"});}catch{return response({storage:"unavailable"},503);}
+  try{await env.DB.prepare("SELECT revision FROM fusion_state WHERE id=1").first();await env.DB.prepare("SELECT day FROM fusion_ai_usage LIMIT 1").first();await env.DB.prepare("SELECT id FROM fusion_jobs LIMIT 1").first();return response({storage:"reachable",aiConfigured:!!(env.AI||env.GROQ_API_KEY),freePlanConfirmed:env.FREE_PLAN_CONFIRMED==="yes",mode:"protected-migration-pilot"});}catch{return response({storage:"unavailable"},503);}
  }
  if(path==="/api/state")return stateRequest(request,env.DB);
  if(path==="/api/fusion/ai"&&request.method==="POST"){
