@@ -1,0 +1,20 @@
+name: Maple CRM record storage and recovery lab
+on:
+  push:
+    branches: [feature/maple-fusion-cloud]
+    paths: ['cloud/fusion/lab/crm-records.sql','scripts/maple-crm-record-lab.mjs','.github/workflows/maple-crm-record-lab.yml']
+permissions:
+  contents: read
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Exercise indexed records, stale writes and isolated backup recovery
+        run: node scripts/maple-crm-record-lab.mjs
