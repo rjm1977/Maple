@@ -2,13 +2,13 @@ name: Maple Fusion pilot tests
 on:
   push:
     branches: [feature/maple-fusion-cloud]
-    paths: ['cloud/fusion/**', '.github/workflows/maple-fusion-pilot.yml']
+    paths: ['cloud/fusion/**', '.github/workflows/maple-fusion-pilot.yml', 'wrangler.jsonc']
 permissions:
   contents: read
 jobs:
   fusion:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -17,3 +17,11 @@ jobs:
         with:
           node-version: '24'
       - run: node --test cloud/fusion/test.mjs
+      - name: Validate Cloudflare bundle without deploying
+        run: npx --yes wrangler@4.149.0 deploy --dry-run --outdir /tmp/fusion-build
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+      - name: Validate local D1 migration on disposable runner
+        run: npx --yes wrangler@4.149.0 d1 migrations apply DB --local --persist-to /tmp/fusion-d1
+        env:
+          WRANGLER_SEND_METRICS: 'false'
