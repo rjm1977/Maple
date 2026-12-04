@@ -57,7 +57,7 @@ await check("Interrupted Groq proof can recover within same day",()=>withFixture
  sql.exec(readFileSync(new URL("../cloud/fusion/migrations/0007_groq_proof.sql",import.meta.url),"utf8"));
  sql.prepare("INSERT INTO fusion_groq_proof(day,status,model,started_at) VALUES(?,'running',?,?)").run("2026-12-04","openai/gpt-oss-20b","2026-12-04T09:00:00Z");
  let calls=0;const now=()=>new Date(stamp);
- const r=await groqProof({DB:db,FREE_PLAN_CONFIRMED:"yes",GROQ_API_KEY:"fixture"},{now,fetcher:async()=>{calls++;throw Error("Unexpected call")}});
+ const r=await groqProof({DB:db,FREE_PLAN_CONFIRMED:"yes",GROQ_FREE_PLAN_CONFIRMED:"yes",WORKERS_AI_FREE_PLAN_CONFIRMED:"yes",GROQ_API_KEY:"fixture"},{now,fetcher:async()=>{calls++;throw Error("Unexpected call")}});
  return ok(r.proof.status==="failed"&&r.proof.reason==="interrupted-no-retry-today"&&calls===0,"Interrupted receipt closed: "+r.proof.reason+"; new provider calls="+calls);
 }));
 await check("Canonical CRM limits prevent partial writes",()=>withFixture(1,async({db,sql})=>{

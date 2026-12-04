@@ -4,7 +4,7 @@ import {readFileSync} from "node:fs";
 import {pack} from "../../scripts/atlas_cloud_pack.mjs";
 export function fixture(n=120){
  const sql=new DatabaseSync(":memory:");sql.exec("PRAGMA foreign_keys=ON");
- for(const name of ["schema.sql","migrations/0002_fusion_demo.sql","migrations/0003_atlas_postcode.sql","migrations/0004_atlas_catalogue.sql","migrations/0005_neural_cache.sql","migrations/0006_atlas_field_memory.sql","migrations/0008_catalogue_guards.sql"])sql.exec(readFileSync(new URL("./"+name,import.meta.url),"utf8"));
+ for(const name of ["schema.sql","migrations/0002_fusion_demo.sql","migrations/0003_atlas_postcode.sql","migrations/0004_atlas_catalogue.sql","migrations/0005_neural_cache.sql","migrations/0006_atlas_field_memory.sql","migrations/0008_catalogue_guards.sql","migrations/0010_resource_guard.sql"])sql.exec(readFileSync(new URL("./"+name,import.meta.url),"utf8"));
  const db={prepare(q){const stmt=sql.prepare(q),wrap=a=>({first:async()=>stmt.get(...a)||null,all:async()=>({results:stmt.all(...a)}),run:async()=>({meta:{changes:Number(stmt.run(...a).changes)}})});return {...wrap([]),bind:(...a)=>wrap(a)};}};
  db.batch=async statements=>{sql.exec("BEGIN");try{const results=[];for(const s of statements)results.push(await s.run());sql.exec("COMMIT");return results;}catch(e){sql.exec("ROLLBACK");throw e;}};
  const base=Array.from({length:n},(_,i)=>({companyNumber:String(i+1).padStart(8,"0"),name:"Synthetic Business "+(i+1),registeredOfficeDistrict:"SA11",sicCodes:["52101"],premisesVerified:false,buyingIntent:"Unknown"}));

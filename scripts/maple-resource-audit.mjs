@@ -28,7 +28,7 @@ await audit("Ordinary postcode lookup: no upstream or AI, no writes, bounded que
 }));
 await audit("Repeated identical searches: deduplicate or cache database work",()=>use(120,async({db})=>{
  const m=meter(db);for(let i=0;i<25;i++)assert.equal((await fieldSearch(m.db,{postcode:"SA11"})).status,200);
- return result(m.stats.statements<25*5,{identicalLookups:25,...m.stats,note:"No revision-aware server cache or per-owner request quota; repeated lookups repeat SQL work."});
+ return result(m.stats.statements<25*5,{identicalLookups:25,...m.stats,note:"Immutable catalogue windows reused per database binding; mutable decisions, CRM and current manifest reread."});
 }));
 await audit("Active research cap: no overflow; restores release capacity",()=>use(1005,async({db,sql,snapshot,base})=>{
  const s=sql.prepare("INSERT INTO atlas_field_memory(company_number,name,district,sic_codes,source_date,snapshot,decision,revision,updated_at) VALUES(?,?,?,?,?,?,'skipped',1,?)");
@@ -46,23 +46,23 @@ await audit("AI disabled without explicit free-plan flag",()=>use(1,async({db})=
 }));
 await audit("Provider outage: no repeated fallback spend across a burst",()=>use(1,async({db,sql})=>{
  let groq=0,workers=0;
- const env={DB:db,FREE_PLAN_CONFIRMED:"yes",GROQ_API_KEY:"fixture",AI:{run:async()=>{workers++;throw Error("Fixture unavailable")}}};
+ const env={DB:db,FREE_PLAN_CONFIRMED:"yes",GROQ_FREE_PLAN_CONFIRMED:"yes",WORKERS_AI_FREE_PLAN_CONFIRMED:"yes",GROQ_API_KEY:"fixture",AI:{run:async()=>{workers++;throw Error("Fixture unavailable")}}};
  const fetcher=async()=>{groq++;return new Response("",{status:429})};
  const responses=await Promise.all(Array.from({length:25},()=>routeAI(env,"x".repeat(4000),{fetcher})));
  const usage=sql.prepare("SELECT provider,units FROM fusion_ai_usage ORDER BY provider").all();
- return result(groq<=1&&workers<=1,{requests:25,simulatedGroqAttempts:groq,simulatedWorkersAIAttempts:workers,failed:responses.filter(r=>r.status===503).length,usage,note:"Daily caps exist; no cross-request circuit breaker or independent provider plan gate."});
+ return result(groq<=1&&workers<=1,{requests:25,simulatedGroqAttempts:groq,simulatedWorkersAIAttempts:workers,failed:responses.filter(r=>r.status===503).length,usage,note:"Provider calls are simulated; independent gates and shared persistent single-flight."});
 }));
 await audit("Global login limit: attacker cannot lock out legitimate owner",()=>use(1,async({db,sql})=>{
  sql.exec(readFileSync(new URL("../cloud/fusion/migrations/0009_workspace_auth.sql",import.meta.url),"utf8"));
- const pw="synthetic-only-owner-password-0123456789";
+ const pw="ab".repeat(32);
  const env={DB:db,MAPLE_WORKSPACE_PASSWORD:pw},origin="https://maple.example";
  const call=code=>workspaceRequest(new Request(origin+"/workspace/api/login",{method:"POST",headers:{Origin:origin,"Content-Type":"application/json"},body:JSON.stringify({code})}),env,{clock:()=>1796385600});
- for(let i=0;i<5;i++)assert.equal((await call("wrong")).status,401);
+ for(let i=0;i<5;i++)assert.equal((await call("ef".repeat(32))).status,401);
  const owner=await call(pw);
- return result(owner.status===200,{ownerAfterFiveBadAttempts:owner.status,note:"Global throttle prevents brute force but can lock the sole owner out for 15 minutes."});
+ return result(owner.status===200,{ownerAfterFiveBadAttempts:owner.status,note:"Stateless 256-bit access-key rejection; owner must generate random key, not choose a password."});
 }));
 await audit("Unauthenticated malformed sessions consume no database calls",()=>use(1,async({db})=>{
- const m=meter(db),env={DB:m.db,MAPLE_WORKSPACE_PASSWORD:"fixture-only-password-0123456789abcdef"};
+ const m=meter(db),env={DB:m.db,MAPLE_WORKSPACE_PASSWORD:"ab".repeat(32)};
  for(let i=0;i<50;i++){const x=await workspaceRequest(new Request("https://maple.example/workspace/api/tasks"),env);assert.equal(x.status,401)}
  return result(m.stats.statements===0,{requests:50,...m.stats});
 }));

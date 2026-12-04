@@ -6,7 +6,7 @@ import {groqProof,groqProofStatus} from "./groq-proof.mjs";
 const enc=new TextEncoder(),COOKIE="__Host-maple_workspace",TTL=12*60*60;
 const headers={"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"};
 const json=(data,status=200,extra={})=>Response.json(data,{status,headers:{...headers,...extra}});
-export const workspaceEnabled=env=>typeof env.MAPLE_WORKSPACE_PASSWORD==="string"&&env.MAPLE_WORKSPACE_PASSWORD.length>=32&&env.MAPLE_WORKSPACE_PASSWORD.length<=128;
+export const workspaceEnabled=env=>typeof env.MAPLE_WORKSPACE_PASSWORD==="string"&&/^[a-f0-9]{64}$/.test(env.MAPLE_WORKSPACE_PASSWORD);
 const hex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,"0")).join("");
 const hash=async value=>hex(await crypto.subtle.digest("SHA-256",enc.encode(value)));
 async function equal(a,b){const [x,y]=await Promise.all([hash(a),hash(b)]);let n=0;for(let i=0;i<x.length;i++)n|=x.charCodeAt(i)^y.charCodeAt(i);return n===0;}
@@ -28,16 +28,15 @@ async function authenticated(r,env,now){
 }
 export async function workspaceRequest(r,env,{clock=()=>Math.floor(Date.now()/1000),providerFetch=fetch}={}){
  const route=new URL(r.url).pathname.slice("/workspace/api".length),now=clock();
- if(!workspaceEnabled(env))return json({error:"Private workspace not configured. Ask the owner to set a strong workspace password."},503);
+ if(!workspaceEnabled(env))return json({error:"Private workspace not configured. Use a password manager to generate a random 64-character lowercase hexadecimal access key."},503);
  if(!["GET","POST"].includes(r.method))return json({error:"Method not allowed"},405);
  if(r.method==="POST"&&!originOk(r))return json({error:"Invalid origin"},403);
  try{
   if(route==="/login"&&r.method==="POST"){
-   const b=await body(r);if(typeof b?.code!=="string"||b.code.length>128)return json({error:"Invalid password"},400);
-   // Atomic global limit: maximum five attempts per 15-minute window. No IP or password logs.
-   const claim=await env.DB.prepare("INSERT INTO fusion_workspace_auth(id,window_start,attempts) VALUES(1,?,1) ON CONFLICT(id) DO UPDATE SET window_start=CASE WHEN window_start<=? THEN excluded.window_start ELSE window_start END,attempts=CASE WHEN window_start<=? THEN 1 ELSE attempts+1 END WHERE window_start<=? OR attempts<5").bind(now,now-900,now-900,now-900).run();
-   if(claim.meta?.changes!==1)return json({error:"Too many sign-in attempts. Try again later."},429);
-   if(!await equal(b.code,env.MAPLE_WORKSPACE_PASSWORD))return json({error:"Incorrect password"},401);
+   const b=await body(r);if(typeof b?.code!=="string"||!/^[a-f0-9]{64}$/.test(b.code))return json({error:"Incorrect access key"},401);
+   // A randomly generated 256-bit access key, not a human-memorable password.
+   // Rejections are stateless; an attacker cannot exhaust DB writes or lock out the owner.
+   if(!await equal(b.code,env.MAPLE_WORKSPACE_PASSWORD))return json({error:"Incorrect access key"},401);
    const t=hex(crypto.getRandomValues(new Uint8Array(32)));
    await env.DB.prepare("INSERT INTO fusion_workspace_session(id,token_hash,credential_version,expires_at) VALUES(1,?,?,?) ON CONFLICT(id) DO UPDATE SET token_hash=excluded.token_hash,credential_version=excluded.credential_version,expires_at=excluded.expires_at").bind(await hash(t),await credentialVersion(env.MAPLE_WORKSPACE_PASSWORD),now+TTL).run();
    return json({ok:true},200,{"Set-Cookie":cookie(t,TTL)});

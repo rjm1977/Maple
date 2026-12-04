@@ -9,7 +9,7 @@ import {reserve,routeAI,plan,POLICY} from "./router.mjs";
 import {EMPTY} from "../../src/api/state-contract.js";
 
 const makeDB=()=>{
- const sql=new DatabaseSync(":memory:");sql.exec(readFileSync(new URL("./schema.sql",import.meta.url),"utf8"));
+ const sql=new DatabaseSync(":memory:");sql.exec(readFileSync(new URL("./schema.sql",import.meta.url),"utf8"));sql.exec(readFileSync(new URL("./migrations/0010_resource_guard.sql",import.meta.url),"utf8"));
  const db={prepare(query){const stmt=sql.prepare(query);const wrap=(args)=>({first:async()=>stmt.get(...args)||null,all:async()=>({results:stmt.all(...args)}),run:async()=>({meta:{changes:Number(stmt.run(...args).changes)}})});return {bind:(...a)=>wrap(a),...wrap([])};}};
  db.batch=async statements=>{sql.exec('BEGIN');try{const r=[];for(const s of statements)r.push(await s.run());sql.exec('COMMIT');return r;}catch(e){sql.exec('ROLLBACK');throw e;}};return {db,sql};
 };
@@ -60,7 +60,7 @@ test("free-plan check blocks calls; oversized prompts rejected",async()=>{
 });
 test("Groq outage falls back; provider identity returned; both failures stay free",async()=>{
  const {db}=makeDB();let calls=0;
- const env={DB:db,FREE_PLAN_CONFIRMED:"yes",GROQ_API_KEY:"fixture",AI:{run:async()=>({response:"Synthetic AI reply"})}};
+ const env={DB:db,FREE_PLAN_CONFIRMED:"yes",GROQ_FREE_PLAN_CONFIRMED:"yes",WORKERS_AI_FREE_PLAN_CONFIRMED:"yes",GROQ_API_KEY:"fixture",AI:{run:async()=>({response:"Synthetic AI reply"})}};
  const fetcher=async()=>{calls++;return new Response("",{status:429})};
  const result=await routeAI(env,"test",{fetcher});
  assert.equal(result.status,200);assert.equal(result.provider,"workers-ai");assert.equal(calls,1);
@@ -69,7 +69,7 @@ test("Groq outage falls back; provider identity returned; both failures stay fre
 });
 test("valid Groq result avoids fallback",async()=>{
  const {db}=makeDB();let fallback=0;
- const env={DB:db,FREE_PLAN_CONFIRMED:"yes",GROQ_API_KEY:"fixture",AI:{run:async()=>{fallback++}}};
+ const env={DB:db,FREE_PLAN_CONFIRMED:"yes",GROQ_FREE_PLAN_CONFIRMED:"yes",WORKERS_AI_FREE_PLAN_CONFIRMED:"yes",GROQ_API_KEY:"fixture",AI:{run:async()=>{fallback++}}};
  const fetcher=async()=>Response.json({choices:[{finish_reason:"stop",message:{content:"Synthetic response"}}]});
  const result=await routeAI(env,"test",{fetcher});assert.equal(result.provider,"groq");assert.equal(fallback,0);
 });
@@ -130,7 +130,7 @@ test("Neural library compresses shared sector rules and deterministic fallback r
  }
 });
 test("Neural maintenance capped, concurrent requests coalesced, all eight profiles persist and repeat costs zero calls",async()=>{
- const {db,sql}=neuralDB();const env={DB:db,FREE_PLAN_CONFIRMED:"yes",GROQ_API_KEY:"test"};let t=Date.parse("2026-12-04T10:00:00Z");const now=()=>new Date(t),counter={calls:0},fetcher=fakeProvider(counter);
+ const {db,sql}=neuralDB();const env={DB:db,FREE_PLAN_CONFIRMED:"yes",GROQ_FREE_PLAN_CONFIRMED:"yes",WORKERS_AI_FREE_PLAN_CONFIRMED:"yes",GROQ_API_KEY:"test"};let t=Date.parse("2026-12-04T10:00:00Z");const now=()=>new Date(t),counter={calls:0},fetcher=fakeProvider(counter);
  const first=await Promise.all([warmNeural(env,{fetcher,now}),warmNeural(env,{fetcher,now})]);
  assert.equal(first.filter(x=>x.status===200).length,1);assert.equal(counter.calls,1);
  t+=600001;
@@ -143,7 +143,7 @@ test("Neural refuses unconfirmed plan, rejects invalid outputs, caps failed atte
  const {db,sql}=neuralDB(),counter={calls:0};let t=Date.parse("2026-12-04T10:00:00Z");const now=()=>new Date(t),fetcher=fakeProvider(counter,true);
  const env={DB:db,GROQ_API_KEY:"test"};
  assert.equal((await warmNeural(env,{fetcher,now})).status,503);assert.equal(counter.calls,0);
- env.FREE_PLAN_CONFIRMED="yes";
+ env.FREE_PLAN_CONFIRMED="yes";env.GROQ_FREE_PLAN_CONFIRMED="yes";env.WORKERS_AI_FREE_PLAN_CONFIRMED="yes";
  assert.equal((await warmNeural(env,{fetcher,now})).status,503);
  t+=600001;assert.equal((await warmNeural(env,{fetcher,now})).status,503);
  t+=600001;assert.equal((await warmNeural(env,{fetcher,now})).status,429);
@@ -171,7 +171,7 @@ test("readiness distinguishes actual schema and missing catalogue from an AI bin
  const env={DB:db,FUSION_TEST_TOKEN:token,AI:{run:async()=>{calls++;throw Error("No inference permitted in health");}}};
  let r=await worker.fetch(req("/health"),env);assert.equal(r.status,200);let h=await r.json();
  assert.equal(h.aiConfigured,true);assert.equal(h.aiInference,"not-tested");assert.equal(h.aiStatus,"disabled-free-plan-unconfirmed");assert.equal(h.catalogue.status,"schema-missing");
- env.FREE_PLAN_CONFIRMED="yes";
+ env.FREE_PLAN_CONFIRMED="yes";env.GROQ_FREE_PLAN_CONFIRMED="yes";env.WORKERS_AI_FREE_PLAN_CONFIRMED="yes";
  for(const file of ["0004_atlas_catalogue.sql","0005_neural_cache.sql","0006_atlas_field_memory.sql"])sql.exec(readFileSync(new URL("./migrations/"+file,import.meta.url),"utf8"));
  h=await (await worker.fetch(req("/health"),env)).json();
  assert.equal(h.aiStatus,"configured-not-verified");assert.equal(h.catalogue.status,"not-published");assert.equal(h.neuralCacheInstalled,true);assert.equal(h.fieldMemoryInstalled,true);assert.equal(calls,0);sql.close();
@@ -209,7 +209,7 @@ import {groqProof,groqProofStatus} from "./groq-proof.mjs";
 test("Groq proof uses fixed synthetic prompt, measures provider usage and deduplicates concurrent attempts",async()=>{
  const {db,sql}=makeDB();sql.exec(readFileSync(new URL("./migrations/0007_groq_proof.sql",import.meta.url),"utf8"));
  let calls=0,fallback=0;
- const env={DB:db,FREE_PLAN_CONFIRMED:"yes",GROQ_API_KEY:"fixture",AI:{run:async()=>{fallback++;throw Error("No fallback");}}};
+ const env={DB:db,FREE_PLAN_CONFIRMED:"yes",GROQ_FREE_PLAN_CONFIRMED:"yes",WORKERS_AI_FREE_PLAN_CONFIRMED:"yes",GROQ_API_KEY:"fixture",AI:{run:async()=>{fallback++;throw Error("No fallback");}}};
  const now=()=>new Date("2026-12-04T12:00:00Z");
  const fetcher=async(url,options)=>{calls++;assert.equal(url,"https://api.groq.com/openai/v1/chat/completions");const b=JSON.parse(options.body);assert.equal(b.model,POLICY.groq.model);assert.equal(b.max_completion_tokens,256);return Response.json({model:b.model,choices:[{finish_reason:"stop",message:{content:"MAPLE_OK"}}],usage:{prompt_tokens:35,completion_tokens:12,total_tokens:47}})};
  assert.equal((await groqProofStatus(db,now)).status,"not-tested");
@@ -224,7 +224,7 @@ test("Groq proof refuses unconfirmed plan and rejects provider failures without 
  const fetcher=async()=>{calls++;return new Response("",{status:401})};
  const now=()=>new Date("2026-12-04T12:00:00Z");
  assert.equal((await groqProof(env,{now,fetcher})).status,503);assert.equal(calls,0);
- env.FREE_PLAN_CONFIRMED="yes";
+ env.FREE_PLAN_CONFIRMED="yes";env.GROQ_FREE_PLAN_CONFIRMED="yes";env.WORKERS_AI_FREE_PLAN_CONFIRMED="yes";
  assert.equal((await groqProof(env,{now,fetcher})).proof.reason,"http-401");assert.equal(calls,1);
  const r=await worker.fetch(new Request("https://maple.example/demo/ai-proof"),env);assert.equal(r.status,401);
  assert.equal((await groqProof(env,{now,fetcher})).reused,true);assert.equal(calls,1);sql.close();

@@ -5,11 +5,11 @@ import {fixture} from "./field-test-fixture.mjs";
 import {workspaceRequest} from "./workspace.mjs";
 import {fieldPage} from "./field-page.mjs";
 import worker from "./worker.mjs";
-const ORIGIN="https://maple.example",password="synthetic-test-only-secret-0123456789abcdef",stamp=1796385600;
+const ORIGIN="https://maple.example",password="ab".repeat(32),stamp=1796385600;
 function setup(){
  const f=fixture(120);for(const file of ["0007_groq_proof.sql","0009_workspace_auth.sql"])f.sql.exec(readFileSync(new URL("./migrations/"+file,import.meta.url),"utf8"));
  let now=stamp;
- const env={DB:f.db,MAPLE_WORKSPACE_PASSWORD:password,FREE_PLAN_CONFIRMED:"yes",GROQ_API_KEY:"synthetic-test",FUSION_DEMO_CODE:"synthetic-trial-invitation",FUSION_DEMO_EXPIRES:"2099-01-01T00:00:00Z"};
+ const env={DB:f.db,MAPLE_WORKSPACE_PASSWORD:password,FREE_PLAN_CONFIRMED:"yes",GROQ_FREE_PLAN_CONFIRMED:"yes",GROQ_API_KEY:"synthetic-test",FUSION_DEMO_CODE:"synthetic-trial-invitation",FUSION_DEMO_EXPIRES:"2099-01-01T00:00:00Z"};
  const make=(path,b,cookie="",origin=ORIGIN)=>new Request(ORIGIN+"/workspace/api"+path,{method:b===undefined?"GET":"POST",headers:{...(b===undefined?{}:{"Content-Type":"application/json",Origin:origin}),...(cookie?{Cookie:cookie}:{})},...(b===undefined?{}:{body:JSON.stringify(b)})});
  const call=(path,b,cookie="",origin=ORIGIN,options={})=>workspaceRequest(make(path,b,cookie,origin),env,{clock:()=>now,...options});
  const login=async()=>{const r=await call("/login",{code:password});assert.equal(r.status,200);const raw=r.headers.get("set-cookie");assert.match(raw,/Secure; HttpOnly; SameSite=Strict/);return raw.split(";")[0];};
@@ -22,20 +22,20 @@ test("Owner-only session, cross-origin denial, expiry, rotation, logout",async t
  const first=await f.login(),second=await f.login();
  assert.equal((await f.call("/session",undefined,first)).status,401);
  assert.equal((await f.call("/session",undefined,second)).status,200);
- f.env.MAPLE_WORKSPACE_PASSWORD=password+"rotated";
+ f.env.MAPLE_WORKSPACE_PASSWORD="cd".repeat(32);
  assert.equal((await f.call("/session",undefined,second)).status,401);
  f.env.MAPLE_WORKSPACE_PASSWORD=password;
  assert.equal((await f.call("/logout",{},second)).status,200);
  assert.equal((await f.call("/session",undefined,second)).status,401);
  const third=await f.login();f.advance(43201);assert.equal((await f.call("/session",undefined,third)).status,401);
 });
-test("Atomic login attempt budget and expiration",async t=>{
+test("Invalid access keys never consume session writes or lock the owner out",async t=>{
  const f=setup();t.after(()=>f.sql.close());
- const attempts=await Promise.all(Array.from({length:7},()=>f.call("/login",{code:"wrong"})));
- assert.equal(attempts.filter(r=>r.status===401).length,5);
- assert.equal(attempts.filter(r=>r.status===429).length,2);
- assert.equal((await f.call("/login",{code:password})).status,429);
- f.advance(901);await f.login();
+ const attempts=await Promise.all(Array.from({length:50},()=>f.call("/login",{code:"ef".repeat(32)})));
+ assert.equal(attempts.filter(r=>r.status===401).length,50);
+ assert.equal(f.sql.prepare("SELECT count(*) n FROM fusion_workspace_auth").get().n,0);
+ assert.equal(f.sql.prepare("SELECT count(*) n FROM fusion_workspace_session").get().n,0);
+ await f.login();
 });
 test("Postcode to canonical company, evidence and follow-up with repeat and no external requests",async t=>{
  const f=setup();t.after(()=>f.sql.close());const c=await f.login();

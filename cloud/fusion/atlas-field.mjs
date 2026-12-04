@@ -7,6 +7,17 @@ const scope="District search only; a full postcode is reduced to its district, n
 const bounded=(v,max)=>Number.isSafeInteger(v)&&v>=0&&v<=max;
 const error=(status,message)=>({status,error:message});
 const card=(r,cache,revision=0)=>({companyNumber:r.companyNumber,name:r.name,district:r.registeredOfficeDistrict,sourceUrl:"https://find-and-update.company-information.service.gov.uk/company/"+r.companyNumber,revision,guidance:guidance(r.sicCodes,cache)});
+// Cache ONLY immutable, content-addressed catalogue pages in the current isolate.
+ // 16 windows * 3 pages * 64 KiB maximum serialized payload; no CRM/session data cached.
+const immutablePages=new WeakMap();
+async function pagesFor(db,snapshot,district,start){
+ let cache=immutablePages.get(db);if(!cache){cache=new Map();immutablePages.set(db,cache);}
+ const key=snapshot+"|"+district+"|"+start;
+ if(cache.has(key)){const value=cache.get(key);cache.delete(key);cache.set(key,value);return value;}
+ const rows=(await db.prepare("SELECT page,payload FROM atlas_catalogue_page WHERE snapshot=? AND district=? AND page>=? ORDER BY page LIMIT 3").bind(snapshot,district,start).all()).results;
+ cache.set(key,rows);if(cache.size>16)cache.delete(cache.keys().next().value);
+ return rows;
+}
 async function manifest(db){
  return db.prepare("SELECT m.snapshot,m.source_date FROM atlas_catalogue_current c JOIN atlas_catalogue_manifest m ON m.snapshot=c.snapshot WHERE c.id=1 AND m.status='ready'").first();
 }
@@ -17,7 +28,7 @@ export async function fieldSearch(db,{postcode:input,cursor=0,snapshot=""}={}){
  if(!m)return error(503,"The regional business catalogue has not been published yet. No live research allowance was used.");
  if(snapshot&&snapshot!==m.snapshot)return error(409,"The catalogue has been updated. Search again for current results.");
  const start=Math.floor(cursor/32),offset=cursor%32;
- const pages=(await db.prepare("SELECT page,payload FROM atlas_catalogue_page WHERE snapshot=? AND district=? AND page>=? ORDER BY page LIMIT 3").bind(m.snapshot,p.district,start).all()).results;
+ const pages=await pagesFor(db,m.snapshot,p.district,start);
  const candidates=[];
  for(const row of pages){
   const list=JSON.parse(row.payload);

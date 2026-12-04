@@ -1,3 +1,4 @@
+import {enabled,acquire,release} from "./ai-guard.mjs";
 // Shared sector decision library. Normal sales requests only read; never call AI.
 import {atlasCommercialBrief} from "../../src/atlas-commercial.js";
 import {atlasChoices,validateAtlasSelection,atlasAdvice} from "../../src/atlas-ai.js";
@@ -37,7 +38,7 @@ export function guidance(codes,cache){
 // Protected maintenance only, called deliberately, never from postcode search.
 // At most 2 attempts/day, one per 10 min, up to 4 families/call, no retry or paid fallback.
 export async function warmNeural(env,{fetcher=fetch,now=()=>new Date()}={}){
- if(env.FREE_PLAN_CONFIRMED!=="yes"||!env.GROQ_API_KEY)return {status:503,error:"Free Groq plan and key not confirmed; no AI used."};
+ if(!enabled(env,"groq"))return {status:503,error:"Free Groq plan and key not confirmed; no AI used."};
  const entries=await library(),cached=await readNeural(env.DB,entries),missing=entries.filter(e=>!cached.has(e.rule)).slice(0,4);
  if(!missing.length)return {status:200,ready:entries.length,added:0,providerCalls:0};
  const t=now(),day=t.toISOString().slice(0,10),seconds=Math.floor(t.getTime()/1000);
@@ -47,8 +48,10 @@ export async function warmNeural(env,{fetcher=fetch,now=()=>new Date()}={}){
  const body={model:MODEL,reasoning_effort:"low",max_completion_tokens:512,messages:[{role:"system",content:SYSTEM},{role:"user",content:JSON.stringify(input)}],response_format:{type:"json_schema",json_schema:{name:"maple_neural_selection",strict:true,schema}}};
  // Conservative shared router reservation, not claimed as measured tokens.
  const units=encoder.encode(JSON.stringify(body)).length+2048;
- if(!await reserve(env.DB,"groq",units,day))return {status:429,error:"Shared AI budget reached; use rules."};
+ let lease=null,ok=false;
  try{
+  lease=await acquire(env.DB,"groq",now());if(!lease)return {status:429,error:"Groq already busy or cooling down; use rules."};
+  if(!await reserve(env.DB,"groq",units,day))return {status:429,error:"Shared AI budget reached; use rules."};
   const response=await fetcher("https://api.groq.com/openai/v1/chat/completions",{method:"POST",headers:{Authorization:"Bearer "+env.GROQ_API_KEY,"Content-Type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(11000)});
   if(!response.ok)throw Error("Provider unavailable");
   const data=await response.json(),u=data.usage;
@@ -59,7 +62,7 @@ export async function warmNeural(env,{fetcher=fetch,now=()=>new Date()}={}){
   const out=JSON.parse(choice.message.content).selections;
   if(!Array.isArray(out)||out.length!==missing.length||new Set(out.map(x=>x.rule)).size!==missing.length||out.some(x=>!valid(missing.find(e=>e.rule===x.rule),x)))throw Error("Invalid selection");
   const writes=out.map(x=>{const e=missing.find(z=>z.rule===x.rule);return env.DB.prepare("INSERT INTO fusion_neural_cache(signature,rule,product,question,provider,model,created_at) VALUES(?,?,?,?,'groq',?,?) ON CONFLICT(signature) DO NOTHING").bind(e.signature,x.rule,x.product,x.question,MODEL,t.toISOString());});
-  await env.DB.batch(writes);
+  await env.DB.batch(writes);ok=true;
   return {status:200,ready:cached.size+out.length,added:out.length,providerCalls:1,usage:Number.isSafeInteger(u?.total_tokens)?u.total_tokens:null};
- }catch{return {status:503,error:"Neural refinement unavailable; deterministic guidance remains available."};}
+ }catch{return {status:503,error:"Neural refinement unavailable; deterministic guidance remains available."};}finally{if(lease)await release(env.DB,"groq",lease,ok,now());}
 }
