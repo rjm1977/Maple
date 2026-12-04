@@ -5,15 +5,16 @@ import browserRuntime from "@sparticuz/chromium";
 import {readFile} from "node:fs/promises";
 import {createHandler,integratedPreviewPath} from "../src/api/state.js";
 import {createAtlasCatalogueHandler} from "./atlas-catalogue-handler.mjs";
+import {createFusionHandler} from "./atlas-fusion-handler.mjs";
 const browser=await chromium.launch({executablePath:await browserRuntime.executablePath(),args:["--no-sandbox"],headless:true});
-const home="http://atlas.test",paths=new Set();let raw=null,version=0,fail=false,requests=0,shared=null;
+const home="http://atlas.test",paths=new Set();let raw=null,version=0,fail=false,requests=0,shared=null,fusionData=null;
 const error=(message,status)=>Object.assign(Error(message),{status});
 const store={
  async head(p){paths.add(p);if(!raw)throw error("not found",404);return {etag:'"v'+version+'"'};},
  async get(p){paths.add(p);return {statusCode:200,stream:new Response(raw).body,blob:{etag:'"v'+version+'"'}};},
  async put(p,body,opts){paths.add(p);assert.equal(opts.access,"private");if(fail)throw error("Test storage outage",503);raw=body;return {etag:'"v'+(++version)+'"'};}
 };
-const handle=createHandler(store),atlasHandle=createAtlasCatalogueHandler(async()=>shared);
+const handle=createHandler(store),atlasHandle=createAtlasCatalogueHandler(async()=>shared),fusionHandle=createFusionHandler(async()=>fusionData);
 const create=async()=>{
  const c=await browser.newContext({viewport:{width:390,height:844}});
  await c.route("**/*",async r=>{
@@ -22,6 +23,7 @@ const create=async()=>{
    let data,status;await handle({method:r.request().method(),body:r.request().postData()},{statusCode:200,setHeader(){},end(x){data=x;status=this.statusCode;}});
    return r.fulfill({status,body:data,contentType:"application/json"});
   }
+  if(u.pathname==="/api/atlas-fusion"){let data,status;await fusionHandle({method:r.request().method()},{statusCode:200,setHeader(){},end(x){data=x;status=this.statusCode;}});return r.fulfill({status,body:data,contentType:"application/json"});}
   if(u.pathname==="/api/atlas-catalogue"){let data,status;await atlasHandle({method:r.request().method()},{statusCode:200,setHeader(){},end(x){data=x;status=this.statusCode;}});return r.fulfill({status,body:data,contentType:"application/json"});}
   if(u.pathname.startsWith("/api/"))return r.fulfill({status:200,json:{configured:false}});
   try{return r.fulfill({body:await readFile(new URL("../dist"+(u.pathname==="/"?"/index.html":u.pathname),import.meta.url)),contentType:u.pathname.endsWith(".js")?"text/javascript":u.pathname.endsWith(".css")?"text/css":"text/html"});}catch{return r.fulfill({status:404});}
@@ -67,5 +69,23 @@ try{
  assert.deepEqual([...paths],[integratedPreviewPath]);assert.equal(version,2);assert.deepEqual([...errors,...otherErrors],[]);
  const noOverflow=await other.locator("#modal .modal").evaluate(el=>el.getBoundingClientRect().right<=innerWidth+2);
  assert.ok(noOverflow);
+ // Independent fresh browser with no registered-company catalogue, no AI and a mapped site.
+ const site={id:"stress-fictional-site",name:"Fictional Independent Works",category:"metal_fabrication",sector:"manufacturing",longitude:-3.8,latitude:51.65,sourceConfidence:.9,operatingStatus:"open",premisesVerified:false,buyingIntent:"Unknown",legalIdentityVerified:false,requiresHumanReview:true,researchStatus:"no_exact_name",suggestedCompanyNumber:null,district:"SA11",phone:"01632960445",domain:"example.com",website:"",site:"Fictional Works, SA11 1AA"};
+ fusionData={format:"atlas-fusion-v1",source:"Overture Maps Places",retrievedDate:today,companySnapshotDate:today,bounds:[-4.06,51.55,-3.64,51.72],count:1,records:[site]};
+ const {p:fusionPage,errors:fusionErrors}=await create();await atlas(fusionPage);
+ await fusionPage.locator("[data-fusion-site]").waitFor();
+ assert.equal(await fusionPage.locator("[data-fusion-site] a[href^=tel]").count(),0);
+ await fusionPage.locator("#atlas-one-query").fill("manufacturers in Neath");await fusionPage.locator("#atlas-one-query").press("Enter");
+ await fusionPage.locator("[data-fusion-site]").waitFor();assert.equal(await fusionPage.locator(".atlas-admin[open]").count(),0);
+ assert.equal(await fusionPage.locator("#modal.open").count(),0);
+ fail=true;await fusionPage.locator("[data-fusion-save]").click();await fusionPage.getByText("Save failed:",{exact:false}).first().waitFor();
+ await fusionPage.locator("[data-fusion-save]").waitFor();assert.equal(version,2);assert.equal(JSON.parse(raw).settings.atlasSiteSaved,undefined);
+ fail=false;await fusionPage.locator("[data-fusion-save]").click();await fusionPage.locator("[data-fusion-site]").filter({hasText:"Saved for research"}).waitFor();assert.equal(version,3);
+ assert.equal(Object.keys(JSON.parse(raw).settings.atlasSiteSaved).length,1);
+ for(const k of ["companies","sites","contacts","activities","tasks","opportunities"])assert.equal(JSON.parse(raw)[k].length,0);
+ await atlas(fusionPage);await fusionPage.locator("[data-fusion-site]").filter({hasText:"Saved for research"}).waitFor();
+ assert.equal(await fusionPage.locator("[data-fusion-save]").count(),0);assert.equal(await fusionPage.evaluate(()=>document.documentElement.scrollWidth>innerWidth+3),false);
+ assert.deepEqual(fusionErrors,[]);assert.equal(version,3);
+ console.log("ATLAS FUSION FAILURE BROWSER PASSED: no company catalogue, no AI, one query, one save, failed write rolled back, reopened saved site, no duplicate records, mobile width.");
  console.log("PASS on mobile: dedicated Atlas navigation, one search, Maps URL, no calls for listed-only, failed save retains input, confirmed call/directions, saved check in a fresh browser, no CRM records created.");
 }finally{await browser.close();}
