@@ -15,12 +15,16 @@ def canonical(s):return "".join((s or "").upper().split())
 def territory(stream):
     reader=csv.DictReader(stream)
     names={x.lower().strip():x for x in (reader.fieldnames or [])}
-    if not {"pcds","oslaua","doterm"}.issubset(names):raise ValueError("Unexpected ONSPD fields")
+    # November 2026 ONSPD adopted entity-code field names. Accept only the observed
+    # LAD column or the previous documented OSLAUA; reject ambiguous schemas.
+    lad=[k for k in ("lad26cd","oslaua") if k in names]
+    if not {"pcds","doterm"}.issubset(names) or len(lad)!=1:raise ValueError("Unexpected or ambiguous ONSPD fields")
+    lad_column=names[lad[0]]
     valid={}; conflicts=set()
     for row in reader:
         pc=canonical(row[names["pcds"]])
         if not PC.fullmatch(pc) or (row[names["doterm"]] or "").strip():continue
-        code=(row[names["oslaua"]] or "").strip().upper()
+        code=(row[lad_column] or "").strip().upper()
         if not re.fullmatch(r"[EW]\d{8}",code):continue
         if pc in valid and valid[pc]!=code:conflicts.add(pc)
         valid[pc]=code
