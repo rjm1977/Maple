@@ -1,0 +1,65 @@
+// npm install --no-save --package-lock=false playwright-core@1.50.1 @sparticuz/chromium@133.0.0
+import assert from "node:assert/strict";
+import {chromium} from "playwright-core";
+import browserRuntime from "@sparticuz/chromium";
+import {readFile} from "node:fs/promises";
+import {createHandler,integratedPreviewPath} from "../src/api/state.js";
+const browser=await chromium.launch({executablePath:await browserRuntime.executablePath(),args:["--no-sandbox"],headless:true});
+const home="http://atlas.test",paths=new Set();let raw=null,version=0,fail=false,requests=0;
+const error=(message,status)=>Object.assign(Error(message),{status});
+const store={
+ async head(p){paths.add(p);if(!raw)throw error("not found",404);return {etag:'"v'+version+'"'};},
+ async get(p){paths.add(p);return {statusCode:200,stream:new Response(raw).body,blob:{etag:'"v'+version+'"'}};},
+ async put(p,body,opts){paths.add(p);assert.equal(opts.access,"private");if(fail)throw error("Test storage outage",503);raw=body;return {etag:'"v'+(++version)+'"'};}
+};
+const handle=createHandler(store);
+const create=async()=>{
+ const c=await browser.newContext({viewport:{width:390,height:844}});
+ await c.route("**/*",async r=>{
+  const u=new URL(r.request().url());if(u.origin!==home){requests++;return r.abort();}
+  if(u.pathname==="/api/state"){
+   let data,status;await handle({method:r.request().method(),body:r.request().postData()},{statusCode:200,setHeader(){},end(x){data=x;status=this.statusCode;}});
+   return r.fulfill({status,body:data,contentType:"application/json"});
+  }
+  if(u.pathname.startsWith("/api/"))return r.fulfill({status:200,json:{configured:false}});
+  try{return r.fulfill({body:await readFile(new URL("../dist"+(u.pathname==="/"?"/index.html":u.pathname),import.meta.url)),contentType:u.pathname.endsWith(".js")?"text/javascript":u.pathname.endsWith(".css")?"text/css":"text/html"});}catch{return r.fulfill({status:404});}
+ });
+ const p=await c.newPage();p.setDefaultTimeout(7000);const errors=[];p.on("pageerror",e=>errors.push(e.message));return {p,errors};
+};
+const today=new Date().toISOString().slice(0,10),row={companyNumber:"00001234",name:"Fictional Atlas Fabricators Ltd",registeredOfficeDistrict:"SA11",sicCodes:["25110"],premisesVerified:false,buyingIntent:"Unknown"};
+const atlas=async p=>{await p.goto(home);await p.locator(".daily-quick").getByRole("button",{name:"Find prospects",exact:true}).click();await p.locator("#atlas-file").waitFor({state:"attached"});};
+const select=async p=>p.locator("[data-atlas-check]").first().click();
+const save=async p=>p.locator("[data-atlas-check-save]").click();
+try{
+ const {p,errors}=await create();await atlas(p);
+ await p.locator("#atlas-file").setInputFiles({name:"atlas-fixture.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({format:"fsi-atlas-v1",sourceDate:today,count:1,malformedRows:0,records:[row]}))});
+ await p.locator("[data-atlas-check]").first().waitFor();
+ const link=await p.getByRole("link",{name:"Maps ↗",exact:true}).getAttribute("href");
+ assert.equal(new URL(link).searchParams.get("query"),row.name+" SA11");assert.equal(version,0);
+ await select(p);
+ await p.locator("#atlas-check-phone").fill("01632 960444");
+ await p.locator("#atlas-check-site").fill("Fictional depot, SA11 1AA");
+ await save(p);await p.getByText("Phone & site check saved.",{exact:true}).waitFor();
+ assert.equal(await p.locator("#modal a[href^='tel:']").count(),0);
+ assert.equal(await p.getByRole("link",{name:"Directions ↗"}).count(),0);
+ await p.locator("#atlas-check-status").selectOption("confirmed");await save(p);
+ await p.getByText("Add the business website you checked",{exact:false}).waitFor();
+ assert.equal(version,1);
+ await p.locator("#atlas-check-source").fill("https://example.com/contact");
+ fail=true;await save(p);await p.getByText("Save not confirmed.",{exact:false}).waitFor();
+ assert.equal(await p.locator("#atlas-check-source").inputValue(),"https://example.com/contact");
+ assert.equal(JSON.parse(raw).settings.atlasQuickChecks[row.companyNumber].status,"listed");
+ fail=false;await save(p);await p.locator("#modal a[href^='tel:']").waitFor();
+ assert.equal(await p.locator("#modal a[href^='tel:']").getAttribute("href"),"tel:01632960444");
+ assert.equal(new URL(await p.getByRole("link",{name:"Directions ↗"}).getAttribute("href")).searchParams.get("destination"),"Fictional depot, SA11 1AA");
+ const {p:other,errors:otherErrors}=await create();await atlas(other);
+ assert.equal(await other.locator("#atlas-district").count(),0);
+ await other.getByRole("button",{name:"Open check",exact:true}).click();
+ await other.locator("#modal a[href^='tel:']").waitFor();
+ const data=JSON.parse(raw);
+ for(const k of ["companies","sites","contacts","activities","tasks","opportunities"])assert.equal(data[k].length,0);
+ assert.deepEqual([...paths],[integratedPreviewPath]);assert.equal(version,2);assert.deepEqual([...errors,...otherErrors],[]);
+ const noOverflow=await other.locator("#modal .modal").evaluate(el=>el.getBoundingClientRect().right<=innerWidth+2);
+ assert.ok(noOverflow);
+ console.log("PASS on mobile: My Work shortcut, Maps URL, no calls for listed-only, failed save retains input, confirmed call/directions, saved check in a fresh browser, no CRM records created.");
+}finally{await browser.close();}

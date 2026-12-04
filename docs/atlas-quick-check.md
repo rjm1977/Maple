@@ -1,0 +1,6 @@
+# Atlas quick contact and trading-site checks
+Open **My Work → Find prospects**. Atlas still searches its separately loaded Companies House catalogue. A saved check is separate: it appears in the shared CRM's Atlas view even in a browser without the catalogue.
+- **Maps** opens Google's official search link using only the company name and registered-office district. The software does not harvest Google data, send buyers' records, use an API key or request a subscription.
+- Keep a public business number, trading site, source and finding in **Phone & site check**. A listing is not confirmation. Confirm from the business website or by phone; only then can call/directions buttons appear. Existing CRM contact holds and identity conflicts suppress them. There is no automatic prospect, contact, opportunity or task creation.
+- Workshop Preview uses a separate private key in the existing CRM cloud store. It does not write to another Preview's state or to production. No fixture catalogue or real prospect details ship with it.
+- Local checks: `node scripts/atlas-quick-check-test.mjs`, then package and run `node scripts/atlas-quick-browser.mjs` (browser dependencies listed in the script). The two-browser smoke test uses isolated test storage, not the hosted Preview.
