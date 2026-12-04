@@ -9,6 +9,7 @@
     {
       "binding": "DB",
       "database_name": "maple-fusion-pilot",
+      "database_id": "3ad60aa3-64df-4987-85c0-35b2857ef871",
       "migrations_dir": "cloud/fusion/migrations"
     }
   ],
