@@ -1,0 +1,42 @@
+name: Maple dependency remediation evaluation
+on:
+  push:
+    branches: [feature/maple-fusion-cloud]
+    paths: ['.github/workflows/maple-dependency-remediation.yml']
+permissions:
+  contents: read
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Evaluate minimal same-major Zod security override
+        run: |
+          cp package-lock.json /tmp/maple-original-lock.json
+          npm pkg set overrides.zod=4.6.6
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          node --input-type=module <<'NODE'
+          import {readFileSync} from 'node:fs';
+          const before=JSON.parse(readFileSync('/tmp/maple-original-lock.json','utf8'));
+          const after=JSON.parse(readFileSync('package-lock.json','utf8'));
+          const keys=new Set([...Object.keys(before.packages),...Object.keys(after.packages)]);
+          const changes=[...keys].filter(k=>JSON.stringify(before.packages[k])!==JSON.stringify(after.packages[k])).map(k=>[k,after.packages[k]??null]);
+          console.log('MAPLE_LOCK_DELTA '+JSON.stringify(changes));
+          console.log('MAPLE_LOCK_HEADER '+JSON.stringify(Object.fromEntries(Object.entries(after).filter(([k])=>k!=='packages'))));
+          NODE
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm ls zod @vercel/blob @vercel/oidc @vercel/cli-config
+          node --input-type=module <<'NODE'
+          import * as blob from '@vercel/blob';
+          import pg from 'pg';
+          import {z} from 'zod';
+          if(typeof blob.put!=='function'||typeof pg.Pool!=='function'||!z.string().safeParse('fixture').success)throw Error('Dependency smoke failed');
+          console.log('Dependency import smoke passed');
+          NODE
+          npm audit --omit=dev --audit-level=high
