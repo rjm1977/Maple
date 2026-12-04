@@ -47,6 +47,7 @@ jobs:
           trap 'rm -rf "$dir"' EXIT
           curl --fail --silent --show-error --max-time 180 --max-filesize 250000000 --proto '=https' https://download.geofabrik.de/europe/united-kingdom/wales-latest.osm.pbf -o "$dir/wales.pbf"
           echo "MAPLE OSM WALES bytes $(stat -c %s "$dir/wales.pbf")"
+          test "$(stat -c %s "$dir/wales.pbf")" -ge 1000000 || { echo "MAPLE OSM REJECTED: implausibly small download, not usable Wales data"; exit 1; }
           osmium fileinfo -e -j "$dir/wales.pbf" > "$dir/full-info.json"
           osmium tags-filter --omit-referenced "$dir/wales.pbf" nwr/man_made=works,warehouse nwr/industrial=warehouse,logistics nwr/building=warehouse -o "$dir/facilities.pbf"
           osmium fileinfo -e -j "$dir/facilities.pbf" > "$dir/filtered-info.json"

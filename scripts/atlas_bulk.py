@@ -51,7 +51,8 @@ def fetch(opener,url,path=None):
     return size,digest.hexdigest()
 FIELDS=["CompanyName","CompanyNumber","CompanyStatus","RegAddress.PostCode",*[f"SICCode.SicText_{i}" for i in range(1,5)]]
 def ingest(db,path):
-    scanned=matched=0
+    scanned=matched=malformed=0
+    widths={}
     with zipfile.ZipFile(path) as z:
         members=[m for m in z.infolist() if m.filename.lower().endswith(".csv")]
         if len(members)!=1 or members[0].file_size>1_200_000_000:raise ValueError("Unexpected CSV archive")
@@ -60,8 +61,12 @@ def ingest(db,path):
             if len(set(header))!=len(header) or not set(FIELDS).issubset(header):raise ValueError("Invalid Companies House CSV header")
             indices=[header.index(k) for k in FIELDS]
             for row in reader:
-                if len(row)!=len(header):raise ValueError("Malformed CSV row")
                 scanned+=1
+                if len(row)!=len(header):
+                    # Never realign malformed rows or infer missing fields. Preserve only counts.
+                    malformed+=1;delta=len(row)-len(header);widths[delta]=widths.get(delta,0)+1
+                    if malformed>100:raise ValueError("Malformed row absolute threshold exceeded")
+                    continue
                 p=select(dict(zip(FIELDS,(row[i] for i in indices))))
                 if not p:continue
                 matched+=1
@@ -71,20 +76,23 @@ def ingest(db,path):
                 if before is None:
                     db.execute("INSERT INTO records VALUES(?,?,?,0)",(key,p["registeredOfficeDistrict"],payload))
                 elif before[0]!=payload:db.execute("UPDATE records SET conflict=1 WHERE number=?",(key,))
-    return scanned,matched
+    if malformed:
+        print("MAPLE ATLAS ROW QUARANTINE",json.dumps({"scanned":scanned,"malformed":malformed,"columnCountDeltas":widths}),flush=True)
+        if malformed*10000>scanned:raise ValueError("Malformed row fraction exceeds 0.01 percent")
+    return scanned,matched,malformed
 def build(paths,output,source_date):
     output=Path(output);output.parent.mkdir(parents=True,exist_ok=True)
     started=time.monotonic();counts=[];fd,tmp=tempfile.mkstemp(prefix="atlas-",suffix=".sqlite",dir=output.parent);os.close(fd)
     try:
         with sqlite3.connect(tmp) as db:
-            db.executescript("CREATE TABLE records(number TEXT PRIMARY KEY,district TEXT NOT NULL,payload TEXT NOT NULL,conflict INTEGER NOT NULL);CREATE TABLE manifest(source_date TEXT, parts INTEGER, scanned INTEGER, matched INTEGER);")
+            db.executescript("CREATE TABLE records(number TEXT PRIMARY KEY,district TEXT NOT NULL,payload TEXT NOT NULL,conflict INTEGER NOT NULL);CREATE TABLE manifest(source_date TEXT, parts INTEGER, scanned INTEGER, matched INTEGER, malformed INTEGER);")
             for path in paths:
-                scanned,matched=ingest(db,path);counts.append((scanned,matched));print("MAPLE ATLAS PART",len(counts),"scanned",scanned,"matched",matched,flush=True)
+                scanned,matched,malformed=ingest(db,path);counts.append((scanned,matched,malformed));print("MAPLE ATLAS PART",len(counts),"scanned",scanned,"matched",matched,"malformed",malformed,flush=True)
             if not counts or sum(x[0] for x in counts)==0:raise ValueError("Empty snapshot")
             conflicts=db.execute("SELECT count(*) FROM records WHERE conflict=1").fetchone()[0]
             db.execute("DELETE FROM records WHERE conflict=1")
             db.execute("CREATE INDEX district_number ON records(district,number)")
-            db.execute("INSERT INTO manifest VALUES(?,?,?,?)",(source_date,len(counts),sum(x[0] for x in counts),sum(x[1] for x in counts)))
+            db.execute("INSERT INTO manifest VALUES(?,?,?,?,?)",(source_date,len(counts),sum(x[0] for x in counts),sum(x[1] for x in counts),sum(x[2] for x in counts)))
             n=db.execute("SELECT count(*) FROM records").fetchone()[0]
             assert db.execute("PRAGMA integrity_check").fetchone()[0]=="ok"
             district=db.execute("SELECT district FROM records LIMIT 1").fetchone()
@@ -92,7 +100,7 @@ def build(paths,output,source_date):
             assert any("district_number" in str(x) for x in plan)
             q=time.monotonic();db.execute("SELECT number,payload FROM records WHERE district=? ORDER BY number LIMIT 50",district or ("SA11",)).fetchall();query_ms=round((time.monotonic()-q)*1000,2)
         os.replace(tmp,output)
-        result={"sourceDate":source_date,"parts":len(counts),"scanned":sum(x[0] for x in counts),"matchedRows":sum(x[1] for x in counts),"uniqueCandidates":n,"quarantined":conflicts,"seconds":round(time.monotonic()-started,2),"indexedQueryMs":query_ms,"peakRssMiB":round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1024,1)}
+        result={"sourceDate":source_date,"parts":len(counts),"scanned":sum(x[0] for x in counts),"matchedRows":sum(x[1] for x in counts),"uniqueCandidates":n,"quarantined":conflicts,"malformedRows":sum(x[2] for x in counts),"seconds":round(time.monotonic()-started,2),"indexedQueryMs":query_ms,"peakRssMiB":round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1024,1)}
         print("MAPLE ATLAS BUILD "+json.dumps(result),flush=True);return result
     finally:
         if os.path.exists(tmp):os.unlink(tmp)
@@ -113,7 +121,7 @@ def live():
             p=Path(d)/f"part{i+1}.zip";size,sha=fetch(opener,url,p);print("MAPLE ATLAS DOWNLOAD",i+1,"bytes",size,"sha256",sha,flush=True);paths.append(p)
         r=build(paths,Path(d)/"atlas.sqlite",date)
         assert r["scanned"]>1_000_000 and r["uniqueCandidates"]>0 and r["parts"]==len(urls)
-        print("MAPLE ATLAS LIVE FULL SNAPSHOT PASSED; all files discarded; no raw records published",flush=True)
+        print("MAPLE ATLAS LIVE ALL PARTS PROCESSED; explicit malformed and conflicting row exclusions; all files discarded; no raw records published",flush=True)
 if __name__=="__main__":
     parser=argparse.ArgumentParser();parser.add_argument("--live",action="store_true");args=parser.parse_args()
     if not args.live or os.environ.get("GITHUB_ACTIONS")!="true":raise SystemExit("Live lab only; use build() for local files")
