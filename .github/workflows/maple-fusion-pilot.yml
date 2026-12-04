@@ -25,3 +25,22 @@ jobs:
         run: npx --yes wrangler@4.149.0 d1 migrations apply DB --local --persist-to /tmp/fusion-d1
         env:
           WRANGLER_SEND_METRICS: 'false'
+      - name: Probe actual external data and live landing page
+        run: |
+          node --input-type=module <<'NODE'
+          import {discover} from './cloud/fusion/atlas.mjs';
+          const probe = async (url, opts) => {
+            try {
+              const r = await fetch(url,opts);
+              const copy = r.clone();
+              console.log('HTTP',r.status,url);
+              if (r.ok && !url.includes('workers.dev')) {
+                const j = await copy.json();
+                console.log('KEYS',Object.keys(j),'geo',j.result?.admin_district,'types',j.businessTypes?.map(x=>[x.BusinessTypeId,x.BusinessTypeName]),'total',j.meta?.totalCount);
+              }
+              return r;
+            } catch (e) {console.log('NETWORK',url,e.message,e.cause?.code);throw e;}
+          };
+          try { const r=await probe('https://maple-fusion-pilot.rjmaple.workers.dev/',{signal:AbortSignal.timeout(15000)});console.log('LIVE HTML',r.status,(await r.text()).includes('Where are you selling today')); } catch(e){}
+          try {const d=await discover('SA11',{},probe);console.log('ATLAS RESULT',JSON.stringify(d));} catch(e){console.log('DISCOVER ERROR',e.message);}
+          NODE
