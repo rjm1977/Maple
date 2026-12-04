@@ -18,12 +18,13 @@ export function fusionSearch(data,state,catalogue,filter={},limit=5){
  if(!data||filter.needsArea)return {total:0,rows:[]};
  const index=identityIndex(state.companies),held=contactReviewIndex(state),legal=new Map((catalogue?.records||[]).map(r=>[r.companyNumber,r])),q=String(filter.query||"").toLowerCase(),p=String(filter.districtPrefix||"").toUpperCase(),rows=[];
  for(const r of data.records){
+  if(filter.fusionSiteId&&filter.fusionSiteId!==r.id)continue;
   if(p&&(!r.district||(/\d/.test(p)?r.district!==p:!r.district.startsWith(p))))continue;
   if(Array.isArray(filter.districts)&&!filter.districts.includes(r.district))continue;
   if(filter.sector&&filter.sector!=="all"&&r.sector!==filter.sector)continue;
   const company=catalogue?.sourceDate===data.companySnapshotDate?legal.get(r.suggestedCompanyNumber):null;
   if(q&&!r.name.toLowerCase().includes(q)&&!r.site.toLowerCase().includes(q)&&!(company&&(company.name.toLowerCase().includes(q)||company.companyNumber.toLowerCase()===q)))continue;
-  const m=index.lookup(r.name,company?.companyNumber),legalMatch=company?index.lookup(company.name,company.companyNumber):null;
+  const m=index.lookup(r.name,r.suggestedCompanyNumber||undefined),legalMatch=company?index.lookup(company.name,company.companyNumber):null;
   const accounts=[...m.all,...(legalMatch?.all||[])],hold=m.conflicts.length||m.eligible.length>1||legalMatch?.conflicts.length||legalMatch?.eligible.length>1||new Set(accounts.map(c=>c.id)).size>1?"Possible account identity conflict":accounts.map(c=>held(c.id)).find(Boolean)||"";
   const saved=Boolean(state.settings?.atlasSiteSaved?.[r.id]?.id===r.id);
   rows.push({...r,companyNumber:company?.companyNumber||null,hold,saved,sectorLabel:geoSectors[r.sector],score:(hold?0:100)+(saved?0:20)+(r.phone?10:0)+(r.domain?8:0)+(r.site?6:0)});
