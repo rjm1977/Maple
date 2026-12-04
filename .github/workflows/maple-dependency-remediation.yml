@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
-      - name: Evaluate minimal same-major Zod security override
+      - name: Verify pinned Zod security override
         run: |
           cp package-lock.json /tmp/maple-original-lock.json
           npm pkg set overrides.zod=4.6.6
