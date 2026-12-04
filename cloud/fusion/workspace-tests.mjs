@@ -66,3 +66,17 @@ test("Protected Groq diagnostic accepts fixed prompt only; provider is simulated
  const r=await f.call("/ai-proof",{},c,ORIGIN,{providerFetch});assert.equal((await r.json()).proof.status,"passed");
  await f.call("/ai-proof",{},c,ORIGIN,{providerFetch});assert.equal(calls,1);
 });
+
+test("Private daily brain and commercial memory use canonical records, preserve evidence, and never call providers",async t=>{
+ const f=setup();t.after(()=>f.sql.close());const c=await f.login();
+ const state={schemaVersion:6,companies:[{id:"a",name:"Synthetic Fabrication"}],sites:[{id:"s",companyId:"a",name:"Works"}],contacts:[],equipment:[],opportunities:[{id:"q",companyId:"a",siteId:"s",title:"Electric forklift",stage:"Quoted",quotedAt:"2026-11-01",value:20000}],tasks:[{id:"t",companyId:"a",siteId:"s",title:"Call about service",dueDate:"2026-12-03",status:"open"}],activities:[{id:"n",companyId:"a",siteId:"s",title:"Fleet note",notes:"Synthetic serial XYZ123",createdAt:"2026-12-01"}],settings:{}};
+ f.sql.prepare("INSERT INTO fusion_state(id,revision,payload,updated_at) VALUES(1,?,?,?)").run("fixture-v1",JSON.stringify(state),"2026-12-03");
+ const before=f.sql.prepare("SELECT * FROM fusion_state").get();
+ assert.equal((await f.call("/day")).status,401);assert.equal((await f.call("/memory?q=XYZ123")).status,401);
+ let calls=0;const options={providerFetch:async()=>{calls++;throw Error("Unexpected provider call")}};
+ const day=await f.call("/day",undefined,c,ORIGIN,options);assert.equal(day.status,200);
+ const d=await day.json();assert.equal(d.date,"2026-12-04");assert.equal(d.companies,1);assert.equal(d.counts.overdue,1);assert.equal(d.items[0].key,"task:t");assert.ok(d.items.some(x=>x.key==="signal:quote:q"&&x.evidence.some(e=>e.recordId==="q")));assert.ok(d.items.length<=5);
+ const m=await (await f.call("/memory?q=XYZ123",undefined,c,ORIGIN,options)).json();assert.equal(m.total,1);assert.equal(m.results[0].recordId,"n");assert.equal(m.results[0].companyId,"a");
+ assert.equal((await f.call("/day?lane=invalid",undefined,c)).status,400);assert.equal((await f.call("/memory?q="+("x".repeat(161)),undefined,c)).status,400);
+ assert.deepEqual(f.sql.prepare("SELECT * FROM fusion_state").get(),before);assert.equal(calls,0);
+});

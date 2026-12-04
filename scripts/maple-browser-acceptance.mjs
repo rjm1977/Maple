@@ -51,6 +51,7 @@ try{
   await p2.getByRole("heading",{name:"Verify trading site and arrange first conversation"}).waitFor();
   const overflow=await p2.evaluate(()=>document.documentElement.scrollWidth>innerWidth);
   assert.equal(overflow,false);
+  await p2.getByRole("button",{name:"My day",exact:true}).click();await p2.getByRole("heading",{name:"My day",exact:true}).waitFor();await p2.getByRole("button",{name:"Upcoming",exact:true}).click();await p2.getByRole("heading",{name:"Verify trading site and arrange first conversation"}).waitFor();await p2.getByRole("button",{name:"Find a customer or record"}).click();await p2.getByLabel("Search your sales memory").fill(first);await p2.getByRole("button",{name:"Find records"}).click();await p2.getByRole("heading",{name:"Sales memory"}).waitFor();await p2.getByRole("heading",{name:first,exact:true}).waitFor();output("commercial brain browser",{pass:true,features:["day agenda","upcoming commitment","canonical customer memory"],noProviderCalls:true});
   await p2.reload();await p2.getByRole("heading",{name:"Where are you selling today?"}).waitFor();
   await p2.getByRole("button",{name:"My follow-ups"}).click();await p2.getByRole("heading",{name:"Verify trading site and arrange first conversation"}).waitFor();
   await p2.getByRole("button",{name:"Sign out"}).click();await p2.getByLabel("Private access key").waitFor();

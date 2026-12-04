@@ -1,3 +1,4 @@
+import {dailyBrief,memoryBrief} from "./commercial-brief.mjs";
 // Private owner-only browser workspace. No trial invitation or migration bearer grants access here.
 import {fieldSearch,fieldDecision,fieldMemory} from "./atlas-field.mjs";
 import {convertAtlas} from "./atlas-conversion.mjs";
@@ -52,6 +53,8 @@ export async function workspaceRequest(r,env,{clock=()=>Math.floor(Date.now()/10
   if(route==="/field/search"&&r.method==="POST"){const b=await body(r);return b?wrap(await fieldSearch(env.DB,b)):json({error:"Invalid search"},400);}
   if(route==="/field/decision"&&r.method==="POST"){const b=await body(r);return b?wrap(await fieldDecision(env.DB,b)):json({error:"Invalid decision"},400);}
   if(route==="/field/convert"&&r.method==="POST"){const b=await body(r);return b?wrap(await convertAtlas(env.DB,b)):json({error:"Invalid conversion"},400);}
+  if(route==="/day"&&r.method==="GET")return wrap(await dailyBrief(env.DB,new URL(r.url).searchParams,now));
+  if(route==="/memory"&&r.method==="GET")return wrap(await memoryBrief(env.DB,new URL(r.url).searchParams));
   if(route==="/tasks"&&r.method==="GET"){
    const response=await stateRequest(new Request("https://maple.internal/api/state"),env.DB);
    if(!response.ok)return json({error:"CRM unavailable"},response.status);
