@@ -1,0 +1,9 @@
+{
+  "name": "maple-fusion-pilot",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-04",
+  "workers_dev": true,
+  "d1_databases": [{"binding":"DB","database_name":"maple-fusion-pilot","database_id":"REPLACE_WITH_NEW_D1_DATABASE_ID"}],
+  "ai": {"binding":"AI"},
+  "vars": {"FREE_PLAN_CONFIRMED":"no"}
+}
