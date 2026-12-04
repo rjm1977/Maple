@@ -12,7 +12,7 @@ try{
  const date=new Date().toISOString().slice(0,10),row={id:"demo-fixture-1",name:"Fictional Demo Works",category:"metal_fabrication",sector:"manufacturing",longitude:-3.8,latitude:51.65,sourceConfidence:.9,operatingStatus:"open",premisesVerified:false,buyingIntent:"Unknown",legalIdentityVerified:false,requiresHumanReview:true,researchStatus:"no_exact_name",suggestedCompanyNumber:null,district:"SA11",phone:"01632960444",domain:"example.com",website:"",site:"Fictional Works, SA11 1AA"};
  const demo=await createDemo({driver:db,catalogue:async()=>{throw Error("not supplied")},fusion:async()=>({format:"atlas-fusion-v1",source:"Overture Maps Places",retrievedDate:date,companySnapshotDate:"1970-01-01",bounds:[-4.06,51.55,-3.64,51.72],count:1,records:[row]})});s=demo.server;
  await new Promise(r=>s.listen(0,"127.0.0.1",r));const base="http://127.0.0.1:"+s.address().port;
- assert.equal((await fetch(base)).status,200);assert.equal((await fetch(base+"/crm.js")).status,200);
+ const landing=await fetch(base,{redirect:"manual"});assert.equal(landing.status,302);assert.equal(landing.headers.get("location"),"/?start=atlas");assert.equal((await fetch(base)).status,200);assert.equal((await fetch(base+"/crm.js")).status,200);
  assert.equal((await fetch(base+"/api/atlas-catalogue")).status,503);
  const data=await(await fetch(base+"/api/atlas-fusion")).json();assert.equal(data.records[0].id,row.id);
  const state=await(await fetch(base+"/api/state")).json();assert.equal(state.state.companies.length,0);

@@ -2,7 +2,7 @@ name: Atlas private demo smoke
 on:
   push:
     branches: [test/atlas-one]
-    paths: ['scripts/atlas-demo-server.mjs','scripts/start-atlas-demo.sh','scripts/prepare-atlas-demo.py','scripts/atlas-demo-smoke.mjs','.github/workflows/atlas-private-demo.yml']
+    paths: ['scripts/atlas-demo-server.mjs','scripts/start-atlas-demo.sh','scripts/prepare-atlas-demo.py','scripts/atlas-demo-smoke.mjs','scripts/auto-start-atlas-demo.sh','.devcontainer/devcontainer.json','.github/workflows/atlas-private-demo.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,6 +19,9 @@ jobs:
           node-version: "24"
       - run: |
           bash -n scripts/start-atlas-demo.sh
+          bash -n scripts/auto-start-atlas-demo.sh
+          env -u CODESPACES bash scripts/auto-start-atlas-demo.sh
+          node -e 'const c=require("./.devcontainer/devcontainer.json");if(c.postAttachCommand!=="bash scripts/auto-start-atlas-demo.sh"||c.portsAttributes["8787"].onAutoForward!=="openBrowser")process.exit(1)'
           python3 -m py_compile scripts/prepare-atlas-demo.py
           node --check scripts/atlas-demo-server.mjs
           npm install --prefix "$RUNNER_TEMP/demo-test" --no-package-lock --no-audit --no-fund @electric-sql/pglite@0.3.14

@@ -20,7 +20,8 @@ export async function createDemo({driver,catalogue,fusion,aiKey=()=>undefined}){
   res.setHeader("Cache-Control","private, no-store");res.setHeader("X-Content-Type-Options","nosniff");res.setHeader("Referrer-Policy","no-referrer");
   const reply=(status,body)=>{res.writeHead(status,{"Content-Type":"application/json"});res.end(JSON.stringify(body));};
   try{
-   const path=new URL(req.url,"http://localhost").pathname;
+   const requestUrl=new URL(req.url,"http://localhost"),path=requestUrl.pathname;
+   if(req.method==="GET"&&path==="/"&&!requestUrl.search){res.writeHead(302,{Location:"/?start=atlas"});return res.end();}
    if(routes.has(path)){
     if(!["GET","HEAD"].includes(req.method)&&req.headers["sec-fetch-site"]==="cross-site")return reply(403,{error:"Invalid origin"});
     if(!["GET","HEAD"].includes(req.method)&&req.headers.origin){

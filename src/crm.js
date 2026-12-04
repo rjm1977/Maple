@@ -33,7 +33,7 @@ const coverageSelections=new Map();
 const coverageSelection=cid=>coverageSelections.get(cid)||{site:"",arm:""};
 const entry = new URLSearchParams(location.search).get("start");
 let activeLane="",focusFromRadar=false,radarRecord="";const accountViews=new Map();
-let state=empty(),version=null,view=entry==="360"?"radar360":"work",tab="prospects",selected="",draft={},queue=Promise.resolve(),toastTimer;
+let state=empty(),version=null,view=entry==="360"?"radar360":entry==="atlas"?"atlas":"work",tab="prospects",selected="",draft={},queue=Promise.resolve(),toastTimer;
 let perfPeriod="month",perfRole="personal",matrixPage=0,matrixFilter="";
 let alertPage=0,captureReview=null,captureBusy=false,captureCooldown=0;const captureCache=new Map();
 let workFilter="all",workPage=0,interactionCompany="",interactionActivityId="";

@@ -6,14 +6,12 @@
       "version": "3.12"
     }
   },
-  "forwardPorts": [
-    8787
-  ],
   "portsAttributes": {
     "8787": {
       "label": "Atlas private trial",
       "onAutoForward": "openBrowser",
       "visibility": "private"
     }
-  }
+  },
+  "postAttachCommand": "bash scripts/auto-start-atlas-demo.sh"
 }
