@@ -7,6 +7,7 @@ import {demoRequest} from "./demo.mjs";
 import {stateRequest} from "./state.mjs";
 import {routeAI} from "./router.mjs";
 import {convertAtlas} from "./atlas-conversion.mjs";
+import {workspaceEnabled,workspaceRequest} from "./workspace.mjs";
 const response=(body,status=200)=>Response.json(body,{status,headers:{"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}});
 async function equal(a,b){
  const enc=new TextEncoder();
@@ -16,10 +17,14 @@ async function equal(a,b){
 export default {async fetch(request,env){
  const path=new URL(request.url).pathname;
  // Public liveness reveals no configuration, credentials, data or quota-consuming calls.
- if(path==="/"&&request.method==="GET")return fieldPage();
+ if(path==="/workspace"&&request.method==="GET")return fieldPage({workspace:true});
+ if(path.startsWith("/workspace/api/"))return workspaceRequest(request,env);
+ if(path==="/"&&request.method==="GET")return fieldPage({workspace:workspaceEnabled(env)});
  if(path==="/legacy-atlas"&&request.method==="GET")return atlasPage();
  if(path==="/sales-trial"&&request.method==="GET")return demoPage();
- if(path==="/live"&&request.method==="GET")return response({app:"Maple Fusion",release:"cloud-pilot-2",mode:"isolated synthetic browser trial",live:true});
+ if(path==="/live"&&request.method==="GET")return response({app:"Maple Fusion",release:"cloud-pilot-3",mode:"pilot",live:true});
+ // Once private auth is configured, the legacy trial must not access shared research data.
+ if(workspaceEnabled(env)&&/^\/demo\/(?:field\/|atlas(?:\/|$)|ai-proof$)/.test(path))return response({error:"Use the private workspace"},401);
  if(path.startsWith("/demo/"))return demoRequest(request,env);
  // This is a protected migration pilot API, not a public customer workspace.
  // Long-lived token is for server-to-server smoke checks only, never browser storage.
