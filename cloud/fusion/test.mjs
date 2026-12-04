@@ -204,3 +204,28 @@ test("legacy Atlas: stale district data stays available when daily cap is exhaus
  assert.equal(sql.prepare("SELECT checked_at FROM fusion_atlas_cache WHERE district='SA11'").get().checked_at,stamp);
  sql.close();
 });
+
+import {groqProof,groqProofStatus} from "./groq-proof.mjs";
+test("Groq proof uses fixed synthetic prompt, measures provider usage and deduplicates concurrent attempts",async()=>{
+ const {db,sql}=makeDB();sql.exec(readFileSync(new URL("./migrations/0007_groq_proof.sql",import.meta.url),"utf8"));
+ let calls=0,fallback=0;
+ const env={DB:db,FREE_PLAN_CONFIRMED:"yes",GROQ_API_KEY:"fixture",AI:{run:async()=>{fallback++;throw Error("No fallback");}}};
+ const now=()=>new Date("2026-12-04T12:00:00Z");
+ const fetcher=async(url,options)=>{calls++;assert.equal(url,"https://api.groq.com/openai/v1/chat/completions");const b=JSON.parse(options.body);assert.equal(b.model,POLICY.groq.model);assert.equal(b.max_completion_tokens,256);return Response.json({model:b.model,choices:[{finish_reason:"stop",message:{content:"MAPLE_OK"}}],usage:{prompt_tokens:35,completion_tokens:12,total_tokens:47}})};
+ assert.equal((await groqProofStatus(db,now)).status,"not-tested");
+ const result=await Promise.all([groqProof(env,{now,fetcher}),groqProof(env,{now,fetcher})]);
+ const proof=await groqProofStatus(db,now);assert.equal(proof.status,"passed");assert.equal(proof.total_tokens,47);assert.equal(calls,1);assert.equal(fallback,0);
+ assert.equal(result.filter(x=>x.reused).length,1);
+ assert.equal((await groqProof(env,{now,fetcher})).reused,true);assert.equal(calls,1);sql.close();
+});
+test("Groq proof refuses unconfirmed plan and rejects provider failures without fallback; endpoint requires session",async()=>{
+ const {db,sql}=makeDB();sql.exec(readFileSync(new URL("./migrations/0007_groq_proof.sql",import.meta.url),"utf8"));
+ let calls=0;const env={DB:db,GROQ_API_KEY:"fixture",AI:{run:async()=>{throw Error("No fallback");}},FUSION_DEMO_CODE:"fixture-demo-code-not-real",FUSION_DEMO_EXPIRES:"2099-01-01T00:00:00Z"};
+ const fetcher=async()=>{calls++;return new Response("",{status:401})};
+ const now=()=>new Date("2026-12-04T12:00:00Z");
+ assert.equal((await groqProof(env,{now,fetcher})).status,503);assert.equal(calls,0);
+ env.FREE_PLAN_CONFIRMED="yes";
+ assert.equal((await groqProof(env,{now,fetcher})).proof.reason,"http-401");assert.equal(calls,1);
+ const r=await worker.fetch(new Request("https://maple.example/demo/ai-proof"),env);assert.equal(r.status,401);
+ assert.equal((await groqProof(env,{now,fetcher})).reused,true);assert.equal(calls,1);sql.close();
+});
