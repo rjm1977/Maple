@@ -37,7 +37,6 @@ jobs:
       ATLAS_FREE_PLAN_CONFIRMED: ${{ vars.ATLAS_FREE_PLAN_CONFIRMED }}
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       ATLAS_D1_DATABASE_ID: ${{ vars.ATLAS_D1_DATABASE_ID }}
-      CLOUDFLARE_API_TOKEN: ${{ secrets.ATLAS_D1_IMPORT_TOKEN }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -46,6 +45,8 @@ jobs:
         with:
           node-version: '24'
       - name: Confirm free-plan permission and required source configuration
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.ATLAS_D1_IMPORT_TOKEN }}
         run: |
           python3 - <<'PY'
           import os,sys
@@ -53,6 +54,11 @@ jobs:
           missing=[n for n in names if not os.environ.get(n)]
           if missing or os.environ.get('ATLAS_FREE_PLAN_CONFIRMED')!='yes':
               sys.exit('Import disabled; configure reviewed source, scoped credential and confirmed free plan. Missing: '+', '.join(missing))
+          from scripts.atlas_cloud_stage import D1
+          db=D1()
+          db.query('SELECT snapshot, source_date FROM atlas_catalogue_manifest LIMIT 1')
+          db.query('SELECT snapshot FROM atlas_catalogue_current LIMIT 1')
+          print('D1 destination and catalogue schema verified; no data written')
           PY
       - name: Retrieve official postcode boundary file once
         run: python3 scripts/atlas_cloud_ons.py
@@ -62,6 +68,8 @@ jobs:
       - name: Prepare bounded immutable district pages
         run: node scripts/atlas_cloud_pack.mjs "$RUNNER_TEMP/atlas.json" "$(cat "$RUNNER_TEMP/territory-version")" "$RUNNER_TEMP/atlas-cloud.json"
       - name: Stage and verify D1 pages, never activate
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.ATLAS_D1_IMPORT_TOKEN }}
         run: python3 scripts/atlas_cloud_stage.py "$RUNNER_TEMP/atlas-cloud.json"
       - name: Remove temporary source data
         if: always()
