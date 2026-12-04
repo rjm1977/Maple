@@ -98,7 +98,7 @@ test("browser pilot uses protected isolated synthetic cloud state with compare-a
 test("Atlas accepts only a territory postcode and rejects district prefix collisions",()=>{
  assert.equal(postcode("sa11 1aa").district,"SA11");assert.equal(postcode("SA1").district,"SA1");assert.equal(postcode("SW1A 1AA"),null);assert.equal(postcode("SA11 OR 1=1"),null);
  const record={FHRSID:123,BusinessName:"Example Ltd",BusinessType:"Manufacturers/packers",AddressLine1:"Unit 1",PostCode:"SA11 1AA",LocalAuthorityName:"Neath Port Talbot"};
- assert.equal(foodRows([record], "SA11").length,1);assert.equal(foodRows([record],"SA1").length,0);assert.equal(foodRows([{...record,BusinessName:"Personal name"}],"SA11").length,0);
+ assert.equal(foodRows([record], "SA11").length,1);assert.equal(foodRows([record],"SA1").length,0);assert.equal(foodRows([{...record,BusinessName:"Trade name"}],"SA11").length,1);assert.equal(foodRows([{...record,AddressLine1:"1 Residential Street"}],"SA11").length,0);
  const ch={company_number:"12345678",company_name:"Example Engineering Ltd",company_status:"active",registered_office_address:{postal_code:"SA11 1AA"},sic_codes:["25110"]};
  assert.equal(companyRows([ch],"SA11")[0].premises,"Registered office only; confirm trading site before visiting");
 });
