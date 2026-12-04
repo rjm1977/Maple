@@ -199,7 +199,7 @@ test("legacy Atlas: stale district data stays available when daily cap is exhaus
  let calls=0;const fetcher=async()=>{calls++;throw Error("Fixture upstream failure")};
  let r=await atlasSearch("SA11",{DB:db},{now,fetcher});assert.equal(r.status,200);assert.equal(r.stale,true);assert.equal(r.checkedAt,stamp);assert.match(r.warning,/previously researched/);assert.equal(calls,0);
  assert.equal((await atlasSearch("CF31",{DB:db},{now,fetcher})).status,429);
- sql.prepare("UPDATE fusion_atlas_budget SET calls=0 WHERE day=?").run("2026-12-04");
+ sql.prepare("UPDATE fusion_atlas_budget SET calls=1 WHERE day=?").run("2026-12-04");
  r=await atlasSearch("SA11",{DB:db},{now,fetcher});assert.equal(r.stale,true);assert.equal(r.checkedAt,stamp);assert.equal(calls,1);
  assert.equal(sql.prepare("SELECT checked_at FROM fusion_atlas_cache WHERE district='SA11'").get().checked_at,stamp);
  sql.close();
