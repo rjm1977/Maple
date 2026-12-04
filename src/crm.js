@@ -427,7 +427,7 @@ async function saveQuickAtlasCheck(){
  let check;try{check=planQuickCheck(state,atlasCheckRow,{phone:get("phone"),site:get("site"),source:get("source"),status:get("status"),confirmedByCall:$("#atlas-check-contacted")?.checked},new Date().toISOString());}
  catch(e){$("#atlas-check-error").textContent=e.message;return;}
  state.settings.atlasQuickChecks={...state.settings.atlasQuickChecks,[check.companyNumber]:check};
- if(await save()){showAtlasCheck(atlasCheckRow);toast("Phone & site check saved.");}
+ if(await save()){if(view==="atlas")render();showAtlasCheck(atlasCheckRow);toast("Phone & site check saved.");}
  else $("#atlas-check-error").textContent="Save not confirmed. Your form is still here.";
 }
 function atlasBody(){

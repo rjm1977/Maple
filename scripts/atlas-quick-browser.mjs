@@ -34,7 +34,7 @@ try{
  const {p,errors}=await create();await atlas(p);
  await p.locator("#atlas-file").setInputFiles({name:"atlas-fixture.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({format:"fsi-atlas-v1",sourceDate:today,count:1,malformedRows:0,records:[row]}))});
  await p.locator("[data-atlas-check]").first().waitFor();assert.equal(await p.locator("#atlas-one-query").count(),1);assert.equal(await p.locator("#modal.open").count(),0);
- const link=await p.getByRole("link",{name:"Maps ↗",exact:true}).getAttribute("href");
+ await p.locator("#atlas-one-query").fill("find manufacturers in SA11");await p.locator("#atlas-one-form button").click();await p.locator("[data-atlas-check]").first().waitFor();assert.match(await p.locator("#atlas-body").innerText(),/1 matches/);await p.locator(".atlas-evidence summary").first().click();const link=await p.getByRole("link",{name:"Maps ↗",exact:true}).getAttribute("href");
  assert.equal(new URL(link).searchParams.get("query"),row.name+" SA11");assert.equal(version,0);
  await select(p);
  await p.locator("#atlas-check-phone").fill("01632 960444");
@@ -51,7 +51,7 @@ try{
  assert.equal(JSON.parse(raw).settings.atlasQuickChecks[row.companyNumber].status,"listed");
  fail=false;await save(p);await p.locator("#modal a[href^='tel:']").waitFor();
  assert.equal(await p.locator("#modal a[href^='tel:']").getAttribute("href"),"tel:01632960444");
- assert.equal(new URL(await p.getByRole("link",{name:"Directions ↗"}).getAttribute("href")).searchParams.get("destination"),"Fictional depot, SA11 1AA");
+ assert.equal(new URL(await p.locator("#modal").getByRole("link",{name:"Directions ↗"}).getAttribute("href")).searchParams.get("destination"),"Fictional depot, SA11 1AA");
  const {p:other,errors:otherErrors}=await create();await atlas(other);
  assert.equal(await other.locator("#atlas-district").count(),0);
  await other.getByRole("button",{name:"Open check",exact:true}).click();
