@@ -25,7 +25,20 @@ export default {async fetch(request,env){
  const token=request.headers.get("authorization")||"";
  if(!env.FUSION_TEST_TOKEN||env.FUSION_TEST_TOKEN.length<32||!(await equal(token,"Bearer "+env.FUSION_TEST_TOKEN)))return response({error:"Unauthorized"},401);
  if(path==="/health"&&request.method==="GET"){
-  try{await env.DB.prepare("SELECT revision FROM fusion_state WHERE id=1").first();await env.DB.prepare("SELECT day FROM fusion_ai_usage LIMIT 1").first();await env.DB.prepare("SELECT id FROM fusion_jobs LIMIT 1").first();return response({storage:"reachable",aiConfigured:!!(env.AI||env.GROQ_API_KEY),freePlanConfirmed:env.FREE_PLAN_CONFIRMED==="yes",mode:"protected-migration-pilot"});}catch{return response({storage:"unavailable"},503);}
+  try{
+   await env.DB.prepare("SELECT revision FROM fusion_state WHERE id=1").first();
+   await env.DB.prepare("SELECT day FROM fusion_ai_usage LIMIT 1").first();
+   await env.DB.prepare("SELECT id FROM fusion_jobs LIMIT 1").first();
+   const freePlanConfirmed=env.FREE_PLAN_CONFIRMED==="yes";
+   const providers={groq:!!env.GROQ_API_KEY,workersAI:!!env.AI};
+   const tables=(await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('atlas_catalogue_current','atlas_catalogue_manifest','atlas_field_memory','fusion_neural_cache')").all()).results.map(x=>x.name);
+   let catalogue={status:"schema-missing"};
+   if(tables.includes("atlas_catalogue_current")&&tables.includes("atlas_catalogue_manifest")){
+    const m=await env.DB.prepare("SELECT m.record_count,m.source_date FROM atlas_catalogue_current c JOIN atlas_catalogue_manifest m ON m.snapshot=c.snapshot WHERE c.id=1 AND m.status='ready'").first();
+    catalogue=m?{status:"published",records:m.record_count,sourceDate:m.source_date}:{status:"not-published"};
+   }
+   return response({storage:"reachable",aiConfigured:providers.groq||providers.workersAI,aiInference:"not-tested",aiStatus:!freePlanConfirmed?"disabled-free-plan-unconfirmed":providers.groq||providers.workersAI?"configured-not-verified":"not-configured",providers,freePlanConfirmed,catalogue,fieldMemoryInstalled:tables.includes("atlas_field_memory"),neuralCacheInstalled:tables.includes("fusion_neural_cache"),mode:"protected-migration-pilot"});
+  }catch{return response({storage:"unavailable"},503);}
  }
  if(path==="/api/state")return stateRequest(request,env.DB);
  if(path==="/api/fusion/catalogue"&&request.method==="GET"){
