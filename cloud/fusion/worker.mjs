@@ -6,6 +6,7 @@ import {demoPage} from "./demo-page.mjs";
 import {demoRequest} from "./demo.mjs";
 import {stateRequest} from "./state.mjs";
 import {routeAI} from "./router.mjs";
+import {convertAtlas} from "./atlas-conversion.mjs";
 const response=(body,status=200)=>Response.json(body,{status,headers:{"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}});
 async function equal(a,b){
  const enc=new TextEncoder();
@@ -41,6 +42,14 @@ export default {async fetch(request,env){
   }catch{return response({storage:"unavailable"},503);}
  }
  if(path==="/api/state")return stateRequest(request,env.DB);
+ if(path==="/api/fusion/atlas/convert"&&request.method==="POST"){
+  if(!request.headers.get("content-type")?.startsWith("application/json"))return response({error:"JSON required"},415);
+  const reader=request.body?.getReader();if(!reader)return response({error:"Missing body"},400);
+  const decoder=new TextDecoder();let size=0,raw="";
+  while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>1024){await reader.cancel();return response({error:"Request too large"},413);}raw+=decoder.decode(value,{stream:true});}raw+=decoder.decode();
+  let input;try{input=JSON.parse(raw);}catch{return response({error:"Invalid JSON"},400);}
+  try{const {status,...body}=await convertAtlas(env.DB,input);return response(body,status);}catch{return response({error:"Conversion not confirmed"},503);}
+ }
  if(path==="/api/fusion/catalogue"&&request.method==="GET"){
   try{const q=new URL(request.url).searchParams;const {status,...body}=await catalogueShortlist(env.DB,q.get("postcode"),Number(q.get("page")||0));return response(body,status);}catch{return response({error:"Catalogue unavailable"},503);}
  }
