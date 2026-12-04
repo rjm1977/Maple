@@ -1,3 +1,4 @@
+import {identityIndex} from "./maple-identity.js";
 // FSA public establishment discovery. No CRM, rating scores, personal contacts or AI sent upstream.
 const base="https://api.ratings.food.gov.uk";
 const text=v=>typeof v==="string"?v.trim():"";
@@ -13,7 +14,7 @@ export function normaliseHunter(rows,authority){
   if(!Number.isSafeInteger(id)||id<=0||!name||!category||key(r?.LocalAuthorityName)!==key(authority))continue;
   const address=[r.AddressLine1,r.AddressLine2,r.AddressLine3,r.AddressLine4].map(text).filter(Boolean).join(", "),postcode=text(r.PostCode).toUpperCase();
   // Deliberately exclude residential/withheld/unknown premises and named sole traders; category is not fleet evidence.
-  if(!commercial.test(address)||!legal.test(name)||!postcode||!/^\w{2,4}\s*\d[A-Z]{2}$/i.test(postcode))continue;
+  if(!commercial.test(address)||!legal.test(name)||!postcode||!/^[A-Z]{1,2}\d[A-Z0-9]?\s*\d[A-Z]{2}$/i.test(postcode))continue;
   const candidate={id:"fsa:"+id,sourceId:id,name:name.slice(0,180),category,authority,address:address.slice(0,300),postcode,sourceUrl:"https://ratings.food.gov.uk/business/"+id,reason:"Public register category and industrial premises",qualification:["Confirm the company is trading at this premises.","Confirm whether it handles pallets or operates lifting equipment.","Identify the responsible business contact and any genuine requirement."],intent:"Unknown"};
   const prior=unique.get(id);if(prior&&(prior.name!==candidate.name||prior.address!==candidate.address||prior.postcode!==candidate.postcode||prior.category!==candidate.category)){conflicts.add(id);unique.delete(id);}else if(!conflicts.has(id))unique.set(id,candidate);
  }
@@ -50,10 +51,5 @@ export async function scanHunter(authority,{fetcher=fetch,now=()=>new Date()}={}
  const matches=normaliseHunter(rows,authority);if(matches.length>100)complete=false;
  return {source:"Food Standards Agency FHRS",checkedAt,authority,scanned,complete,failures,prospects:matches.slice(0,100),scope:"Registered limited companies at explicitly industrial addresses in two food-sector categories. Not a full business directory; no forklift need or buying intent established.",attribution:"Contains public sector information licensed under the Open Government Licence v3.0."};
 }
-const companyKey=v=>key(text(v).replace(/\b(?:limited|ltd|plc|llp)\b/gi,""));
-export function hunterIndex(state){
- const sources=new Set(state.activities.filter(a=>typeof a.hunterSourceId==="string").map(a=>a.hunterSourceId)),names=new Map();
- for(const c of state.companies){const k=companyKey(c.name||c.companyName);if(!k)continue;const ids=names.get(k)||[];ids.push(c.id);names.set(k,ids);}
- return p=>({captured:sources.has(p?.id),matches:[...(names.get(companyKey(p?.name))||[])]});
-}
+export function hunterIndex(state){const sources=new Set(state.activities.filter(a=>typeof a.hunterSourceId==="string").map(a=>a.hunterSourceId)),index=identityIndex(state.companies);return p=>({captured:sources.has(p?.id),matches:index.lookup(p?.name).all.map(c=>c.id)});}
 export function hunterMatch(state,p){return hunterIndex(state)(p);}

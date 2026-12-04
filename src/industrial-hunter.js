@@ -1,3 +1,4 @@
+import {identityIndex} from "./maple-identity.js";
 // Small, on-demand OpenStreetMap facility search. Read-only research shortlist.
 export const industrialZones={"Neath and Port Talbot":[51.55,-3.91,51.72,-3.64],"Swansea":[51.59,-4.06,51.72,-3.86],"Bridgend":[51.47,-3.67,51.60,-3.47],"Cardiff and Newport":[51.43,-3.27,51.64,-2.90],"Llanelli":[51.64,-4.24,51.73,-4.05]};
 const s=v=>typeof v==="string"?v.trim():"";
@@ -32,4 +33,4 @@ export async function scanIndustrial(zone,{fetcher=fetch,now=()=>new Date()}={})
  }catch(e){result.error="Map source unavailable or request limited ("+(/HTTP \d+/.test(e.message)?e.message:e.name==="TimeoutError"||e.name==="AbortError"?"request deadline exceeded":e.cause?.code&&/^[A-Z0-9_]+$/.test(e.cause.code)?e.cause.code:"request failed")+"). No results inferred.";}
  return result;
 }
-export function industrialMatches(state,name){const k=key(name.replace(/\b(?:limited|ltd|plc|llp)\b/gi,""));return k?state.companies.filter(c=>key(s(c.name||c.companyName).replace(/\b(?:limited|ltd|plc|llp)\b/gi,""))===k).map(c=>c.id):[];}
+export function industrialMatches(state,name){return identityIndex(state.companies).lookup(name).all.map(c=>c.id);}

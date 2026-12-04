@@ -1,11 +1,10 @@
+import {identityIndex,reviewName,contactReviewIndex} from "./maple-identity.js";
 // Territory Commander: evidence-first, read-only planning. Never schedules appointments or infers revenue.
 import {validDate,closedTask} from "./intelligence.js";
 import {hasPin} from "./account-locations.js";
 import {distanceKm,geoSectors} from "./atlas-geo.js";
 const text=v=>typeof v==="string"?v.trim():"";
-const key=v=>text(v).toLowerCase().replace(/\s+(?:limited|ltd|plc|llp)\.?$/i,"").replace(/\s+/g,"");
-const contactHold=c=>c?.doNotContact===true||c?.marketingOptOut===true||c?.contactSuppressed===true||["do not contact","suppressed","opted out"].includes(text(c?.contactStatus).toLowerCase());
-const scope=(t,sites)=>!t.siteId||sites.get(t.siteId)?.companyId===t.companyId;
+const scope=(t,sites,deals)=>{if(t.siteId&&sites.get(t.siteId)?.companyId!==t.companyId)return false;if(!t.opportunityId)return true;const d=deals.get(t.opportunityId);return !!d&&d.companyId===t.companyId&&(!t.siteId||!d.siteId||t.siteId===d.siteId);};
 const label=c=>text(c?.name||c?.companyName)||"Unnamed account";
 const visitKinds=new Set(["site-survey","customer-visit","part-ex-valuation","prospecting-day","site-visit"]);
 const clock=v=>typeof v==="string"&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v)?v:"";
@@ -30,20 +29,16 @@ export function territoryAnchors(state,geo){
 }
 export function prepareTerritory(state,geo,{date,anchorId="",radius=3,minutes=60,objective="balanced"}={}){
  if(!validDate(date)||![1,3,5,10].includes(radius)||![15,30,60,90,120].includes(minutes)||!["balanced","hunter","revenue"].includes(objective))throw Error("Choose a valid day, research budget, radius and objective.");
- const companies=new Map(state.companies.map(c=>[c.id,c])),sites=new Map(state.sites.map(s=>[s.id,s])),numbers=new Map(),names=new Map(),sourceSeen=new Set(),tasksByAccount=new Map();
- for(const c of state.companies){
-  if(c.companiesHouseNumber){const a=numbers.get(c.companiesHouseNumber)||[];a.push(c.id);numbers.set(c.companiesHouseNumber,a);}
-  const k=key(c.name||c.companyName);if(k){const a=names.get(k)||[];a.push(c.id);names.set(k,a);}
- }
+ const companies=new Map(state.companies.map(c=>[c.id,c])),sites=new Map(state.sites.map(s=>[s.id,s])),deals=new Map(state.opportunities.map(o=>[o.id,o])),identity=identityIndex(state.companies),contactReview=contactReviewIndex(state),sourceSeen=new Set(),tasksByAccount=new Map();
  for(const a of state.activities)if(typeof a.overturePlaceId==="string")sourceSeen.add(a.overturePlaceId);
  const commitments=[],needsReview=[];
  for(const t of state.tasks){
   if(closedTask(t))continue;
   const c=companies.get(t.companyId),kind=text(t.eventType||t.category||t.type).toLowerCase(),dated=validDate(t.dueDate),appointment=visitKinds.has(kind)||Boolean(t.calendarEvent);
-  const row={taskId:t.id,companyId:t.companyId||"",companyName:label(c),title:text(t.title)||"Follow-up",due:dated?t.dueDate:"",time:t.allDay?"":clock(t.startTime||t.time),appointment,kind,hold:!c||contactHold(c)||!scope(t,sites),source:t.leadIntakeSource||""};
+  const row={taskId:t.id,companyId:t.companyId||"",companyName:label(c),title:text(t.title)||"Follow-up",due:dated?t.dueDate:"",time:t.allDay?"":clock(t.startTime||t.time),appointment,kind,hold:!c||!!contactReview(c.id)||!scope(t,sites,deals),source:t.leadIntakeSource||""};
   if(!dated){needsReview.push({...row,reason:"Choose or correct due date"});continue;}
   if(t.dueDate>date)continue;
-  if(!c||!scope(t,sites)){needsReview.push({...row,reason:"Check company/depot association"});continue;}
+  if(!c||!scope(t,sites,deals)){needsReview.push({...row,reason:"Check company/depot/opportunity association"});continue;}
   row.status=t.dueDate<date?"Overdue": "Due on selected day";
   if(row.hold)row.reason="Check contact restrictions before action";
   commitments.push(row);
@@ -58,9 +53,9 @@ export function prepareTerritory(state,geo,{date,anchorId="",radius=3,minutes=60
    if(!validPoint(r)||r.premisesVerified!==false||r.legalIdentityVerified!==false||r.buyingIntent!=="Unknown"||!Object.hasOwn(geoSectors,r.sector))continue;
    if(anchor.id==="geo:"+r.id)continue;
    const distance=distanceKm(anchor,r);if(distance>radius)continue;
-   const ids=[...new Set([...(numbers.get(r.suggestedCompanyNumber)||[]),...(names.get(key(r.name))||[])])];
+   const ids=identity.lookup(r.name,r.suggestedCompanyNumber).all.map(c=>c.id);
    const entry={id:r.id,name:r.name,sector:r.sector,distance,source:"Overture Maps Places",researchStatus:r.researchStatus,possibleAccountIds:ids,guide:qualificationGuide(r.sector),verified:false,estimatedPreparationMinutes:15};
-   if(sourceSeen.has(r.id)||ids.some(id=>contactHold(companies.get(id)))){excluded++;continue;}
+   if(sourceSeen.has(r.id)||ids.some(id=>contactReview(id))){excluded++;continue;}
    if(ids.length){existing.push({...entry,reason:"Possible existing account; review identity before contact",dueTasks:ids.flatMap(id=>tasksByAccount.get(id)||[]).length});continue;}
    if(r.operatingStatus!=="open"){held.push({...entry,reason:"Operating status unknown; verify before planning"});continue;}
    candidates.push({...entry,reason:"Mapped industrial location; independent qualification required"});
@@ -70,6 +65,6 @@ export function prepareTerritory(state,geo,{date,anchorId="",radius=3,minutes=60
  candidates.sort(order);existing.sort((a,b)=>b.dueTasks-a.dueTasks||order(a,b));held.sort(order);
  // Only allocate explicitly declared preparation time, never travel or appointment time.
  const capacity=Math.floor(minutes/15),pool=objective==="revenue"?existing:objective==="hunter"?candidates:[...existing.slice(0,Math.ceil(capacity/2)),...candidates,...existing.slice(Math.ceil(capacity/2))];
- const selected=pool.slice(0,capacity);
+ const selected=[],groups=new Set(),ids=new Set();for(const r of pool){const group=r.possibleAccountIds.length?"account:"+[...r.possibleAccountIds].sort().join(","):"name:"+reviewName(r.name);if(groups.has(group)||ids.has(r.id))continue;groups.add(group);ids.add(r.id);selected.push(r);if(selected.length>=capacity)break;}
  return {date,anchor,objective,minutes,radius,commitments,needsReview,selected,available:{newResearch:candidates.length,possibleExisting:existing.length,operatingStatusUnknown:held.length,excluded},unusedMinutes:minutes-selected.length*15,geoAvailable:!!geo,limitations:["Preparation time is a planning assumption of 15 minutes per candidate; not measured.","Distances are straight-line estimates, not driving times.","No appointment is booked, no route promised and no sales requirement inferred.","Check existing contact restrictions and independently verify business identity and premises before outreach."]};
 }
