@@ -1,0 +1,3 @@
+CREATE TABLE IF NOT EXISTS fusion_atlas_cache (district TEXT PRIMARY KEY,payload TEXT NOT NULL,checked_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS fusion_atlas_budget (day TEXT PRIMARY KEY,calls INTEGER NOT NULL CHECK(calls BETWEEN 1 AND 15));
+CREATE TABLE IF NOT EXISTS fusion_atlas_saved (id TEXT PRIMARY KEY,district TEXT NOT NULL,payload TEXT NOT NULL,saved_at TEXT NOT NULL);
