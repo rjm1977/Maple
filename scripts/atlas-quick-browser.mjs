@@ -75,6 +75,7 @@ try{
  const {p:fusionPage,errors:fusionErrors}=await create();await atlas(fusionPage);
  await fusionPage.locator("[data-fusion-site]").waitFor();assert.equal(await fusionPage.locator("#atlas-one-query").inputValue(),"");assert.match(await fusionPage.locator("#atlas-fusion").innerText(),/Suggested businesses/);
  assert.equal(await fusionPage.locator("[data-fusion-site] a[href^=tel]").count(),0);
+ await fusionPage.locator("#atlas-one-query").fill("sa111aa");await fusionPage.locator("#atlas-one-query").press("Enter");await fusionPage.locator("[data-fusion-site]").getByText("Same listed postcode",{exact:false}).waitFor();assert.equal(await fusionPage.locator("#atlas-one-query").count(),1);assert.equal(await fusionPage.locator("#modal.open").count(),0);await fusionPage.locator("#atlas-one-query").fill("SW1A1AA");await fusionPage.locator("#atlas-one-query").press("Enter");assert.match(await fusionPage.locator("#atlas-fusion").innerText(),/outside the available Atlas postcode areas/);assert.equal(await fusionPage.locator("[data-fusion-site]").count(),0);console.log("ATLAS POSTCODE MOBILE PASSED: one input, compact postcode, exact listing priority, outside area blocked, no dialog.");
  await fusionPage.locator("#atlas-one-query").fill("manufacturers in Neath");await fusionPage.locator("#atlas-one-query").press("Enter");
  await fusionPage.locator("[data-fusion-site]").waitFor();assert.equal(await fusionPage.locator(".atlas-admin[open]").count(),0);
  assert.equal(await fusionPage.locator("#modal.open").count(),0);

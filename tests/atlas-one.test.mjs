@@ -9,3 +9,11 @@ test("ranking is read-only and paginated",()=>{const before=JSON.stringify({atla
 
 test("natural local search, full postcode and honest missing location",()=>{const r=atlasOneQuery("warehouses in Neath");assert.deepEqual(r.districts,["SA10","SA11"]);assert.equal(r.sector,"logistics");assert.equal(atlasOneResults(atlas,state,r).rows[0].companyNumber,b.companyNumber);assert.equal(atlasOneQuery("SA11 1AA").districtPrefix,"SA11");assert.equal(atlasOneQuery("SA11 1AA").query,"");assert.equal(atlasOneQuery("Neath Engineering Ltd").query,"Neath Engineering Ltd");assert.equal(atlasOneQuery("find manufacturers near me").needsArea,true);assert.equal(atlasOneResults(atlas,state,atlasOneQuery("find manufacturers near me")).total,0);});
 test("100,000 catalogue candidates: bounded shortlist and deterministic ordering",()=>{const large={records:Array.from({length:100000},(_,i)=>row(String(i).padStart(8,"0"),"Fictional "+i,i%2?"SA10":"SA11",i%3?"25110":"52101"))};const t=performance.now();const result=atlasOneResults(large,state,atlasOneQuery("manufacturers in Neath"));assert.equal(result.total,66666);assert.equal(result.rows.length,10);assert.deepEqual(result.rows.map(x=>x.companyNumber),atlasOneResults(large,state,atlasOneQuery("manufacturers in Neath")).rows.map(x=>x.companyNumber));console.log("ATLAS 100K RANKING "+JSON.stringify({rows:100000,returned:result.rows.length,elapsedMs:Math.round(performance.now()-t)}));});
+
+test("postcode-first: compact and spaced input equivalent; out-of-catalogue postcode never expands search",()=>{
+ const a=atlasOneQuery(" sa111aa "),b=atlasOneQuery("SA11 1AA");
+ assert.deepEqual(a,b);assert.equal(a.postcode,"SA11 1AA");assert.equal(atlasOneResults(atlas,state,a).total,3);
+ for(const p of ["SW1A 1AA","SW1A1AA","M1","M1 1AE"]){const q=atlasOneQuery(p);assert.equal(q.outsideArea,true);assert.equal(atlasOneResults(atlas,state,q).total,0);}
+ assert.equal(atlasOneQuery("near me").needsArea,true);assert.equal(atlasOneQuery("B Logistics").query,"B Logistics");
+ console.log("ATLAS POSTCODE INPUT PASSED: case, spaces, compact, outside catalogue area, company name, no inferred current location.");
+});

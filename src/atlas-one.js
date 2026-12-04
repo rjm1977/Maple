@@ -10,6 +10,16 @@ const towns={"neath":["SA10","SA11"],"port talbot":["SA12","SA13"],"swansea":["S
 export function atlasOneQuery(raw){
  const q=clean(raw),base={districtPrefix:"",sector:"all",query:q,page:0};
  if(!q)return base;
+ // A bare postcode is deterministic, with or without spaces. Preserve the unit
+ // for mapped-site prioritisation; the legal register remains district-only.
+ const full=q.match(/^([A-Z]{1,2}\d[A-Z\d]?)\s*(\d[A-Z]{2})$/i);
+ const outward=q.match(/^([A-Z]{1,2}\d[A-Z\d]?)$/i);
+ const code=(full?.[1]||outward?.[1]||"").toUpperCase();
+ if(code){
+  if(!/^(?:SA|CF|NP|BS|HR|LD)\d[A-Z0-9]?$/.test(code))return {...base,query:"",outsideArea:true};
+  return {...base,districtPrefix:code,query:"",...(full?{postcode:code+" "+full[2].toUpperCase()}:{})};
+ }
+ if(/^(?:near|around)\s+me$/i.test(q))return {...base,query:"",needsArea:true};
  const direct=q.toLowerCase().replace(/\s+/g," ");
  const match=q.match(district),town=Object.keys(towns).find(t=>direct===t||new RegExp("(?:\\b(?:in|near|around)\\s+)"+t+"$","i").test(direct));
  if(town&&!match&&direct===town)return {...base,query:"",districts:towns[town],areaLabel:town};
@@ -29,7 +39,7 @@ export function atlasOneQuery(raw){
 // Rank evidence and readiness, never a probability of purchase.
 export function atlasOneResults(atlas,state,filter={},size=10){
  const empty={total:0,rows:[],page:0,pages:1};
- if(!atlas||filter.needsArea||!Object.hasOwn(atlasSectors,filter.sector||"all"))return empty;
+ if(!atlas||filter.needsArea||filter.outsideArea||!Object.hasOwn(atlasSectors,filter.sector||"all"))return empty;
  const p=clean(filter.districtPrefix).toUpperCase(),q=clean(filter.query).toLowerCase(),sector=filter.sector||"all";
  if(p&&!/^(?:SA|CF|NP|BS|HR|LD)(?:\d{1,2}[A-Z]?)?$/.test(p))return empty;
  const index=identityIndex(state.companies),held=contactReviewIndex(state),recorded=new Set((state.activities||[]).map(a=>a.atlasCompanyNumber).filter(Boolean)),rows=[];

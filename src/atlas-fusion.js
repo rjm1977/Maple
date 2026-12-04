@@ -22,7 +22,7 @@ function memoryMatch(memory,row){
  return row.aliases.some(id=>own(memory,id)?.id===id)||Object.values(memory||{}).some(v=>v?.siteKey===row.siteKey);
 }
 export function fusionSearch(data,state,catalogue,filter={},limit=5){
- if(!data||filter.needsArea)return {total:0,rows:[]};
+ if(!data||filter.needsArea||filter.outsideArea)return {total:0,rows:[]};
  const index=identityIndex(state.companies),held=contactReviewIndex(state),legal=new Map((catalogue?.records||[]).map(r=>[r.companyNumber,r])),q=String(filter.query||"").toLowerCase(),p=String(filter.districtPrefix||"").toUpperCase(),groups=new Map(),rows=[];
  const recorded=new Set((state.activities||[]).map(a=>a.atlasCompanyNumber).filter(Boolean));
  const savedMemory=state.settings?.atlasSiteSaved||{},dismissedMemory=state.settings?.atlasSiteDismissed||{};
@@ -49,7 +49,10 @@ export function fusionSearch(data,state,catalogue,filter={},limit=5){
   const item={...r,...evidence,aliases,siteKey:key,companyNumber:companies.length===1&&suggestions.length===1?companies[0].companyNumber:null,hold,known:accounts.length>0||suggestions.some(n=>recorded.has(n)),sectorLabel:geoSectors[r.sector]};
   item.saved=memoryMatch(savedMemory,item);item.dismissed=memoryMatch(dismissedMemory,item);
   if(filter.automatic&&(item.hold||item.known||item.saved||item.dismissed||!(item.phone||item.domain||item.site)))continue;
-  item.score=(hold?0:100)+(item.saved||item.dismissed?0:20)+(item.phone?10:0)+(item.domain?8:0)+(item.site?6:0);
+  // Matching a listed postcode is evidence of the same postal unit, not distance.
+  const pc=item.site.match(/\b([A-Z]{1,2}\d[A-Z\d]?)\s*(\d[A-Z]{2})$/i);
+  item.exactPostcode=Boolean(filter.postcode&&pc&&(pc[1]+" "+pc[2]).toUpperCase()===filter.postcode);
+  item.score=(hold?0:100)+(item.saved||item.dismissed?0:20)+(item.phone?10:0)+(item.domain?8:0)+(item.site?6:0)+(item.exactPostcode&&!hold?200:0);
   rows.push(item);
  }
  rows.sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name)||a.id.localeCompare(b.id));

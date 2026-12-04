@@ -20,3 +20,10 @@ test("autopilot omits known, saved, dismissed and held sites, and groups exact d
 });
 test("conflicting duplicate cannot bypass hold when reopening alias",()=>{const records=[row,{...row,id:"fixture-site-2",phone:"01632960445"}],d=validateFusion({...raw,count:2,records});assert.equal(fusionSearch(d,state,null,{automatic:true}).total,0);assert.match(fusionSearch(d,state,null,{fusionSiteId:"fixture-site-2"}).rows[0].hold,/Conflicting/);});
 test("persisted public site catalogue restores in a fresh client when network unavailable",async()=>{let saved;const store={load:async()=>saved,save:async v=>{saved=v;}};const c=createFusionClient(async()=>new Response(JSON.stringify(raw)),()=>0,store);await c.load();assert.equal(c.source(),"shared");const fresh=createFusionClient(async()=>{throw Error("offline");},()=>0,store);await fresh.load();assert.equal(fresh.get().count,1);assert.equal(fresh.source(),"local");assert.match(fresh.warning(),/saved mapped sites/);});
+
+test("postcode-first: exact listed postcode takes precedence without invented distance",()=>{
+ const records=[{...row,id:"fixture-site-1",name:"A Other District Site",site:"Other Works, SA11 2BB",website:"https://example.com"}, {...row,id:"fixture-site-2",name:"Z Exact Site",domain:"",website:"",site:"Exact Works, SA11 1AA"}];
+ const d=validateFusion({...raw,count:2,records}),q=atlasOneQuery("sa111aa"),r=fusionSearch(d,state,null,q);
+ assert.equal(r.total,2);assert.equal(r.rows[0].name,"Z Exact Site");assert.equal(r.rows[0].exactPostcode,true);assert.equal(r.rows[1].exactPostcode,false);assert.equal(r.rows[0].distance,undefined);
+ assert.equal(fusionSearch(d,state,null,atlasOneQuery("SW1A1AA")).total,0);
+});
