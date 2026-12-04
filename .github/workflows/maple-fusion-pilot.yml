@@ -5,6 +5,9 @@ on:
     paths: ['cloud/fusion/**', '.github/workflows/maple-fusion-pilot.yml', 'wrangler.jsonc']
 permissions:
   contents: read
+concurrency:
+  group: maple-fusion-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   fusion:
     runs-on: ubuntu-latest
@@ -26,6 +29,7 @@ jobs:
         env:
           WRANGLER_SEND_METRICS: 'false'
       - name: Probe actual external data and live landing page
+        if: contains(github.event.head_commit.message, '[atlas-live-check]')
         run: |
           node --input-type=module <<'NODE'
           import {discover} from './cloud/fusion/atlas.mjs';
@@ -45,6 +49,7 @@ jobs:
           try {const d=await discover('SA11',{},probe);console.log('ATLAS RESULT',JSON.stringify(d));} catch(e){console.log('DISCOVER ERROR',e.message);}
           NODE
   research-diagnostics:
+    if: contains(github.event.head_commit.message, '[atlas-source-diagnostic]')
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
