@@ -1,0 +1,41 @@
+// Browser research catalogue. Registered-office district is never a physical trading location.
+import {validDate,closedTask} from "./intelligence.js";
+const safe=v=>typeof v==="string"?v.trim():"";
+const district=/^(?:SA|CF|NP|BS|HR|LD)\d[A-Z0-9]?$/;
+const code=c=>typeof c==="string"&&/^\d{5}$/.test(c);
+const key=v=>safe(v).toLowerCase().replace(/\b(?:limited|ltd|plc|llp)\b/g,"").replace(/[^a-z0-9]/g,"");
+export const atlasSectors={"all":"All industrial sectors","manufacturing":"Manufacturing & engineering","wholesale":"Wholesale","logistics":"Transport & storage","waste":"Waste & recycling"};
+export function sectorOf(c){const p=Number(c.slice(0,2));return p>=10&&p<=33?"manufacturing":p===46?"wholesale":p===38?"waste":["49410","52101","52102","52103","52219","52241","52242","52243","52290"].includes(c)?"logistics":"";}
+export function validateAtlas(raw){
+ if(!raw||raw.format!=="fsi-atlas-v1"||!validDate(raw.sourceDate)||!Array.isArray(raw.records)||raw.records.length>100000||raw.count!==raw.records.length||!Number.isSafeInteger(raw.malformedRows)||raw.malformedRows<0)throw Error("Invalid or oversized Atlas catalogue");
+ const seen=new Set(),records=[];
+ for(const r of raw.records){
+  if(!r||typeof r.companyNumber!=="string"||! /^[A-Z0-9]{8}$/.test(r.companyNumber)||seen.has(r.companyNumber)||!safe(r.name)||r.name.length>180||!district.test(r.registeredOfficeDistrict)||!Array.isArray(r.sicCodes)||!r.sicCodes.length||r.sicCodes.length>4||!r.sicCodes.every(c=>code(c)&&sectorOf(c))||r.premisesVerified!==false||r.buyingIntent!=="Unknown")throw Error("Invalid or duplicate company record in Atlas catalogue");
+  seen.add(r.companyNumber);
+  records.push({companyNumber:r.companyNumber,name:safe(r.name),registeredOfficeDistrict:r.registeredOfficeDistrict,sicCodes:[...new Set(r.sicCodes)],sourceUrl:"https://find-and-update.company-information.service.gov.uk/company/"+r.companyNumber,premisesVerified:false,buyingIntent:"Unknown"});
+ }
+ return {format:"fsi-atlas-v1",sourceDate:raw.sourceDate,malformedRows:raw.malformedRows,count:records.length,records};
+}
+export function searchAtlas(atlas,state,{districtPrefix="",sector="all",query="",page=0}={}){
+ if(!atlas||!Object.hasOwn(atlasSectors,sector))return {total:0,rows:[],page:0,pages:1};
+ const p=safe(districtPrefix).toUpperCase().slice(0,4),q=safe(query).toLowerCase().slice(0,120);
+ const names=new Set(state.companies.map(c=>key(c.name||c.companyName)).filter(Boolean)),numbers=new Set(state.companies.map(c=>c.companiesHouseNumber).filter(Boolean));
+ const evidence=new Set(state.activities.map(a=>a.atlasCompanyNumber).filter(Boolean));
+ const hits=atlas.records.filter(r=>(!p||r.registeredOfficeDistrict.startsWith(p))&&(sector==="all"||r.sicCodes.some(c=>sectorOf(c)===sector))&&(!q||r.name.toLowerCase().includes(q)||r.companyNumber.toLowerCase().includes(q)));
+ const size=30,pages=Math.max(1,Math.ceil(hits.length/size)),n=Math.max(0,Math.min(pages-1,Number.isInteger(page)?page:0));
+ return {total:hits.length,page:n,pages,rows:hits.slice(n*size,(n+1)*size).map(r=>({...r,status:evidence.has(r.companyNumber)?"recorded":numbers.has(r.companyNumber)||names.has(key(r.name))?"possible existing account":"new research"}))};
+}
+export function atlasMatches(state,r){return state.companies.filter(c=>c.companiesHouseNumber===r.companyNumber||(!c.companiesHouseNumber&&key(c.name||c.companyName)===key(r.name)));}
+export function planAtlasCapture(state,r,{choice,confirmed,due,today,now,makeId}){
+ if(!r||! /^[A-Z0-9]{8}$/.test(r.companyNumber)||!confirmed||!validDate(due)||!validDate(today)||due<today)throw Error("Review the source and confirm a follow-up date.");
+ if(state.activities.some(a=>a.atlasCompanyNumber===r.companyNumber))throw Error("Company research already recorded.");
+ const matches=atlasMatches(state,r),records=[];let c;
+ if(choice==="new"){if(matches.length)throw Error("Choose an existing matching account.");c={id:makeId(),name:r.name,companyName:r.name,companiesHouseNumber:r.companyNumber,recordType:"prospect",type:"prospect",status:"prospect",source:"Companies House",originRole:"unknown",originConfirmed:false,createdAt:now,updatedAt:now};records.push(["companies",c]);}
+ else{c=matches.find(c=>c.id===choice);if(!c)throw Error("Choose a matching account.");}
+ const aid="atlas-evidence-"+r.companyNumber,tid="atlas-task-"+r.companyNumber;
+ if(state.activities.some(a=>a.id===aid)||state.tasks.some(t=>t.id===tid))throw Error("Research already recorded.");
+ const notes="Companies House · Registered office district "+r.registeredOfficeDistrict+" · SIC "+r.sicCodes.join(", ")+" · Trading premises and equipment requirements unverified.";
+ records.push(["activities",{id:aid,companyId:c.id,type:"note",title:"Industrial Atlas research",description:notes,notes,source:"Companies House",sourceUrl:r.sourceUrl,atlasCompanyNumber:r.companyNumber,createdAt:now,observedDate:today}]);
+ records.push(["tasks",{id:tid,companyId:c.id,sourceActivityId:aid,title:"Verify trading premises and qualify business",type:"follow-up",status:"open",dueDate:due,createdAt:now}]);
+ return {records,companyId:c.id};
+}
