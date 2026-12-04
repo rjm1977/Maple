@@ -2,15 +2,21 @@
 import hashlib,os,re,shutil,urllib.request,zipfile
 from pathlib import Path
 from urllib.parse import urlsplit
+from atlas_cloud_runtime import recovery_root
+
+class OfficialRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self,req,fp,code,msg,headers,newurl):
+        u=urlsplit(newurl);h=u.hostname or ""
+        if u.scheme!="https" or not (h=="arcgis.com" or h.endswith(".arcgis.com") or h.endswith(".arcgisusercontent.com") or h.endswith(".amazonaws.com") or h=="ons.gov.uk" or h.endswith(".ons.gov.uk") or h=="data.gov.uk" or h.endswith(".data.gov.uk")):raise ValueError("Unapproved official source redirect")
+        return super().redirect_request(req,fp,code,msg,headers,newurl)
 def main():
-    if os.environ.get("GITHUB_ACTIONS")!="true":raise SystemExit("Disposable runner only")
-    root=Path(os.environ["RUNNER_TEMP"])
+    root=recovery_root()
     url=os.environ["ONSPD_ARCHIVE_URL"];digest=os.environ["ONSPD_ARCHIVE_SHA256"].lower()
     month=os.environ["ONSPD_MONTH"]
     host=urlsplit(url).hostname or ""
     if urlsplit(url).scheme!="https" or not (host=="ons.gov.uk" or host.endswith(".ons.gov.uk") or host=="data.gov.uk" or host.endswith(".data.gov.uk") or host=="www.arcgis.com" or host.endswith(".arcgis.com")) or not re.fullmatch(r"[a-f0-9]{64}",digest) or not re.fullmatch(r"20\d{2}-(0[1-9]|1[0-2])",month):raise ValueError("Reviewed official URL, month and SHA256 required")
     archive=root/"onspd.zip";out=root/"onspd.csv";h=hashlib.sha256();n=0
-    with urllib.request.urlopen(urllib.request.Request(url,headers={"User-Agent":"Maple Atlas official catalogue recovery"}),timeout=120) as r,archive.open("wb") as f:
+    with urllib.request.build_opener(OfficialRedirect()).open(urllib.request.Request(url,headers={"User-Agent":"Maple Atlas official catalogue recovery"}),timeout=120) as r,archive.open("wb") as f:
         if urlsplit(r.geturl()).scheme!="https":raise ValueError("Insecure redirect")
         while chunk:=r.read(1024*1024):
             n+=len(chunk)
