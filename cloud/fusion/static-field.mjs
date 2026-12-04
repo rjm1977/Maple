@@ -1,3 +1,4 @@
+import {atlasQuality,atlasShortlist} from "../../src/atlas-quality.js";
 // Authenticated workspace uses the exact public version's assets binding.
 // Only explicit owner decisions are persisted; the catalogue is never copied into D1.
 import {postcode} from "./atlas.mjs";
@@ -48,14 +49,16 @@ export async function staticSearch(env,{postcode:input,cursor=0,snapshot=""}={})
  const m=await manifest(env.PUBLIC_KNOWLEDGE);
  if(snapshot&&snapshot!==m.snapshot)return fail(409,"Catalogue updated. Search again.");
  const rows=await records(env.PUBLIC_KNOWLEDGE,m,p.district);
- const candidates=rows.slice(cursor,cursor+96),ids=candidates.map(x=>x.companyNumber);
+ const ranked=rows.map((r,index)=>({r,index,quality:atlasQuality({...r,registered:true})})).filter(x=>x.quality.tier===1).sort((a,b)=>b.quality.score-a.quality.score||a.r.name.localeCompare(b.r.name)||a.r.companyNumber.localeCompare(b.r.companyNumber));
+ const candidates=ranked.slice(0,96),ids=candidates.map(x=>x.r.companyNumber);
  const state=ids.length?(await env.DB.prepare("SELECT company_number,decision,revision FROM atlas_static_memory WHERE company_number IN ("+ids.map(()=>"?").join(",")+")").bind(...ids).all()).results:[];
  const known=ids.length?(await env.DB.prepare("SELECT json_extract(j.value,'$.companiesHouseNumber') AS number FROM fusion_state s,json_each(s.payload,'$.companies') j WHERE s.id=1 AND json_extract(j.value,'$.companiesHouseNumber') IN ("+ids.map(()=>"?").join(",")+")").bind(...ids).all()).results:[];
  const seen=new Map(state.map(x=>[x.company_number,x])),existing=new Set(known.map(x=>x.number));
- const available=candidates.map((r,i)=>({r,index:cursor+i})).filter(({r})=>!existing.has(r.companyNumber)&&(!seen.has(r.companyNumber)||seen.get(r.companyNumber).decision==="open"));
- const shortlist=available.slice(0,5),neural=shortlist.length?await neuralFor(env.DB):new Map();
- const nextCursor=available.length>5?shortlist[4].index+1:cursor+96<rows.length?cursor+96:null;
- return {status:200,district:p.district,snapshot:m.snapshot,sourceDate:m.sourceDate,cursor,nextCursor,scope,prospects:shortlist.map(({r,index})=>({...card(r,neural,seen.get(r.companyNumber)?.revision??0),page:Math.floor(index/32)}))};
+ const available=candidates.filter(({r})=>!existing.has(r.companyNumber)&&(!seen.has(r.companyNumber)||seen.get(r.companyNumber).decision==="open"));
+ const selection=atlasShortlist(available.map(({r,index})=>({...r,id:r.companyNumber,registered:true,index})),p.district);
+ const shortlist=selection.shown.map(r=>({r,index:r.index})),neural=shortlist.length?await neuralFor(env.DB):new Map();
+ const nextCursor=null;
+ return {status:200,district:p.district,snapshot:m.snapshot,sourceDate:m.sourceDate,cursor,nextCursor,scope:scope+" Conservative three-name research shortlist; lower-signal records withheld.",prospects:shortlist.map(({r,index})=>({...card(r,neural,seen.get(r.companyNumber)?.revision??0),page:Math.floor(index/32)}))};
 }
 export async function staticDecision(env,b={},now=()=>new Date()){
  const {companyNumber:id,decision,revision,snapshot,district:d,page}=b;

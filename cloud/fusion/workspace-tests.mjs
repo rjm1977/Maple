@@ -93,7 +93,7 @@ test("Static public knowledge to protected permanent CRM: reject tamper, avoid d
  f.env.PUBLIC_KNOWLEDGE=fetcher();
  assert.equal((await f.call("/field/search",{postcode:"SA11"})).status,401);
  const first=await f.call("/field/search",{postcode:"SA11"},c);assert.equal(first.status,200);
- const d=await first.json(),p=d.prospects[0];assert.equal(d.sourceDate,sourceDate);assert.equal(d.prospects.length,5);
+ const d=await first.json(),p=d.prospects[0];assert.equal(d.sourceDate,sourceDate);assert.equal(d.prospects.length,3);assert.equal(d.nextCursor,null);
  assert.equal(f.sql.prepare("SELECT count(*) n FROM atlas_static_memory").get().n,0);
  const decision={companyNumber:p.companyNumber,revision:p.revision,decision:"saved",snapshot:d.snapshot,district:p.district,page:p.page};
  assert.equal((await f.call("/field/decision",{...decision,page:99},c)).status,404);
