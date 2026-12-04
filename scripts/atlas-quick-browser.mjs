@@ -36,6 +36,7 @@ try{
  const {p,errors}=await create();await atlas(p);
  await p.locator("#atlas-file").setInputFiles({name:"atlas-fixture.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({format:"fsi-atlas-v1",sourceDate:today,count:1,malformedRows:0,records:[row]}))});
  await p.locator("[data-atlas-check]").first().waitFor();assert.equal(await p.locator("#atlas-one-query").count(),1);assert.equal(await p.locator("#modal.open").count(),0);
+ await p.locator("#atlas-one-query").fill("manufacturers in Neath");await p.locator("#atlas-one-query").press("Enter");assert.match(await p.locator("#atlas-body").innerText(),/1 matches/);assert.equal(await p.locator(".atlas-admin[open]").count(),0);await p.locator("#atlas-one-query").fill("SA11 1AA");await p.locator("#atlas-one-query").press("Enter");assert.match(await p.locator("#atlas-body").innerText(),/1 matches/);
  await p.locator("#atlas-one-query").fill("find manufacturers in SA11");await p.locator("#atlas-one-form button").click();await p.locator("[data-atlas-check]").first().waitFor();assert.match(await p.locator("#atlas-body").innerText(),/1 matches/);await p.locator(".atlas-evidence summary").first().click();const link=await p.getByRole("link",{name:"Maps ↗",exact:true}).getAttribute("href");
  assert.equal(new URL(link).searchParams.get("query"),row.name+" SA11");assert.equal(version,0);
  await select(p);
