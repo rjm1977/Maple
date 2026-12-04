@@ -5,7 +5,7 @@ from pathlib import Path
 def recovery_root():
     if os.environ.get("GITHUB_ACTIONS")=="true":
         key="RUNNER_TEMP"
-    elif os.environ.get("WORKERS_CI")=="1" and os.environ.get("ATLAS_CF_RECOVERY")=="stage-only":
+    elif os.environ.get("WORKERS_CI")=="1" and os.environ.get("ATLAS_CF_RECOVERY") in {"stage-only","static-public"}:
         key="ATLAS_RECOVERY_TEMP"
     else:
         raise SystemExit("Atlas live data only in approved disposable cloud recovery runner")

@@ -15,5 +15,10 @@
   ],
   "ai": {
     "binding": "AI"
+  },
+  "assets": {
+    "directory": "./cloud/fusion/assets",
+    "binding": "PUBLIC_KNOWLEDGE",
+    "run_worker_first": false
   }
 }

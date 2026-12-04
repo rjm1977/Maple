@@ -1,0 +1,20 @@
+name: Maple public static knowledge acceptance
+on:
+  push:
+    branches: [feature/maple-fusion-cloud]
+    paths: ['scripts/atlas-static-*.mjs','scripts/atlas_cf_static.py','cloud/fusion/public-demo.mjs','wrangler.jsonc','.github/workflows/maple-static-knowledge.yml']
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: node scripts/atlas-static-test.mjs
+      - run: python3 -m py_compile scripts/atlas_cf_static.py scripts/atlas_cloud_runtime.py
