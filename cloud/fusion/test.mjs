@@ -1,3 +1,4 @@
+import "./field-tests.mjs";
 import {postcode,foodRows,companyRows,discover} from "./atlas.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
