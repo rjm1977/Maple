@@ -1,3 +1,4 @@
+import {publicDemoPage} from "./public-demo.mjs";
 import {fieldPage} from "./field-page.mjs";
 import {warmNeural} from "./neural.mjs";
 import {catalogueShortlist} from "./catalogue-neural.mjs";
@@ -19,10 +20,10 @@ export default {async fetch(request,env){
  // Public liveness reveals no configuration, credentials, data or quota-consuming calls.
  if(path==="/workspace"&&request.method==="GET")return fieldPage({workspace:true});
  if(path.startsWith("/workspace/api/"))return workspaceRequest(request,env);
- if(path==="/"&&request.method==="GET")return fieldPage({workspace:workspaceEnabled(env)});
+ if(path==="/"&&request.method==="GET")return publicDemoPage();
  if(path==="/legacy-atlas"&&request.method==="GET")return atlasPage();
  if(path==="/sales-trial"&&request.method==="GET")return demoPage();
- if(path==="/live"&&request.method==="GET")return response({app:"Maple Fusion",release:"cloud-pilot-3",mode:"pilot",live:true});
+ if(path==="/live"&&request.method==="GET")return response({app:"Maple Fusion",release:"cloud-pilot-4",mode:"public practice + protected workspace",live:true});
  // Once private auth is configured, the legacy trial must not access shared research data.
  if(workspaceEnabled(env)&&/^\/demo\/(?:field\/|atlas(?:\/|$)|ai-proof$)/.test(path))return response({error:"Use the private workspace"},401);
  if(path.startsWith("/demo/"))return demoRequest(request,env);

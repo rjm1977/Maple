@@ -18,7 +18,7 @@ try{
   const body=await p.locator("body").innerText();
   output("live release",{http:res.status(),release:JSON.parse(body).release});
   const root=await p.goto(live+"/",{waitUntil:"domcontentloaded",timeout:15000});
-  output("live landing",{http:root.status(),title:await p.title(),heading:await p.locator("h1").first().innerText(),loginLabel:await p.locator("label[for=code]").innerText()});
+  output("live landing",{http:root.status(),title:await p.title(),heading:await p.locator("h1").first().innerText(),loginFields:await p.locator("input[type=password]").count(),practice:await p.getByText("Practice with fictional businesses.").count()});
   const priv=await p.goto(live+"/workspace",{waitUntil:"domcontentloaded",timeout:15000});
   output("live workspace",{http:priv.status(),loginLabel:await p.locator("label[for=code]").innerText(),status:await p.locator("#loginStatus").innerText()});
  }catch(e){output("live inspection unavailable",{reason:String(e.message).slice(0,250)})}
@@ -36,6 +36,7 @@ try{
  const p2=await context.newPage();const errors=[];p2.on("pageerror",e=>errors.push(e.message));p2.setDefaultTimeout(6000);
  const start=Date.now();
  try{
+  await p2.goto(origin+"/");assert.equal(await p2.locator("input[type=password]").count(),0);await p2.getByRole("button",{name:"Find my next prospects"}).click();await p2.locator("#results article").first().waitFor();assert.equal(await p2.locator("#results article").count(),5);await p2.locator("#results article").first().getByRole("button",{name:"Save",exact:true}).click();await p2.getByRole("button",{name:"Saved",exact:true}).click();await p2.getByRole("button",{name:"Add to my sales"}).click();await p2.getByRole("heading",{name:"My follow-ups"}).waitFor();assert.equal(f.sql.prepare("SELECT count(*) n FROM fusion_state").get().n,0);assert.equal(f.sql.prepare("SELECT count(*) n FROM atlas_field_memory").get().n,0);output("public practice journey",{pass:true,passwordFields:0,cloudWrites:0,fictional:true});
   await p2.goto(origin+"/workspace");await p2.getByLabel("Private access key").fill(env.MAPLE_WORKSPACE_PASSWORD);
   await p2.getByRole("button",{name:"Open Atlas"}).click();await p2.getByRole("heading",{name:"Where are you selling today?"}).waitFor();
   await p2.getByLabel("Postcode or district").fill("SA11");await p2.getByRole("button",{name:"Find my next prospects"}).click();
