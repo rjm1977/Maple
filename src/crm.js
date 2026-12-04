@@ -1,6 +1,7 @@
 import {atlasOneQuery,atlasOneResults} from "/atlas-one.js";
 import {resolveAtlasCatalogue} from "/atlas-data-core.js";
 import {atlasCommercialBrief} from "/atlas-commercial.js";
+import {atlasProfile,atlasAdvice,createAtlasAIClient} from "/atlas-ai.js";
 import {atlasMapsUrl,atlasSource,atlasCheck,atlasReadiness,atlasSavedChecks,atlasContactHold,planQuickCheck,atlasQuestion} from "/atlas-quick-check.js";
 import {coverageArms,coverageModel,coverageLocations,coverageStatuses,manualCoverageStatuses,evidenceText,renderServiceCoverage} from "/service-coverage.js";
 import {sitesFor,siteFor} from "/account-locations.js";
@@ -398,7 +399,7 @@ async function saveLeadIntake(){
 }
 
 let atlasCatalogueSource="none",atlasCatalogueWarning="",atlasSearchText="",atlasCatalogue=null,atlasFilter={districtPrefix:"",sector:"all",query:"",page:0},atlasSelected=null,atlasResults=null,atlasStorageLoaded=false,atlasStorageBusy=false,atlasStorageError="";
-const atlasStorage=createAtlasStorage();
+const atlasStorage=createAtlasStorage(),atlasAI=createAtlasAIClient();
 let atlasCheckRow=null;
 const atlasMapLink=(r,label="Check phone & site ↗")=>'<a class="btn" href="'+esc(atlasMapsUrl(r.name+" "+r.registeredOfficeDistrict))+'" target="_blank" rel="noopener noreferrer">'+label+'</a>';
 function atlasSavedPanel(){
@@ -421,7 +422,7 @@ function showAtlasCheck(row){
   '<div class="field"><label for="atlas-check-source">Source link (optional for listings)</label><input id="atlas-check-source" type="url" maxlength="550" value="'+esc(source)+'"></div>'+
   '<div class="field"><label for="atlas-check-status">What did you find?</label><select id="atlas-check-status">'+[["listed","Listed only"],["confirmed","Confirmed by the business"],["not-found","Not found"]].map(([k,l])=>'<option value="'+k+'" '+((c?.status||"listed")===k?"selected":"")+'>'+l+'</option>').join("")+'</select></div>'+
   '<label class="checkrow"><input id="atlas-check-contacted" type="checkbox" '+(c?.confirmedByCall?"checked":"")+'> I confirmed these details with the business by phone</label>'+
-  (hold?'':'<p class="muted"><b>Call opener:</b> '+esc(atlasCommercialBrief(row.sicCodes).question)+' This is a question, not a known requirement.</p>')+'<p id="atlas-check-error" class="muted" role="alert"></p>',
+  (hold?'':'<p class="muted"><b>Call opener:</b> '+esc(atlasAdvice(atlasProfile(row.sicCodes),atlasAI.get(atlasProfile(row.sicCodes)))?.question||atlasCommercialBrief(row.sicCodes).question)+' This is a question, not a known requirement.</p>')+'<p id="atlas-check-error" class="muted" role="alert"></p>',
   '<button class="btn" data-atlas-open>Back to Atlas</button><button class="primary" data-atlas-check-save>Save check</button>');
 }
 async function saveQuickAtlasCheck(){
@@ -432,6 +433,8 @@ async function saveQuickAtlasCheck(){
  if(await save()){if(view==="atlas")render();showAtlasCheck(atlasCheckRow);toast("Phone & site check saved.");}
  else $("#atlas-check-error").textContent="Save not confirmed. Your form is still here.";
 }
+function atlasAdviceText(profile,brief){const a=atlasAdvice(profile,atlasAI.get(profile));return a?"AI-assisted focus: "+a.product+" · "+a.question:"Suggested question: "+brief.question;}
+async function refineAtlas(){const profiles=atlasResults?.rows.filter(r=>r.eligible&&!r.hold).map(r=>atlasProfile(r.sicCodes))||[];await atlasAI.refine(profiles);if(view!=="atlas")return;for(const el of document.querySelectorAll("[data-atlas-advice]")){const profile=el.dataset.atlasAdvice;el.textContent=atlasAdviceText(profile,atlasCommercialBrief(profile.split(",")));}}
 function atlasBody(){
  const a=atlasCatalogue;
  if(!atlasStorageLoaded)return '<p role="status">Preparing Atlas…</p>';
@@ -442,7 +445,7 @@ function atlasBody(){
   const check=r.check,ready=r.ready,hold=r.hold;
   const call=ready.call&&!hold?'<a class="primary" href="tel:'+esc(ready.phone)+'">Call '+esc(check.phone)+'</a>':'';
   const visit=ready.visit&&!hold?'<a class="btn" href="'+esc(atlasMapsUrl(check.site,"directions"))+'" target="_blank" rel="noopener noreferrer">Directions ↗</a>':'';
-  return '<article class="atlas-card"><div><small class="atlas-sector">'+esc(r.sectorLabel)+' · '+esc(r.registeredOfficeDistrict)+' registered office</small><h3>'+esc(r.name)+'</h3><p>'+esc(r.reason)+'</p><small>Explore: '+esc(r.commercial.products.join(' · ')||'Qualify first')+'</small><p><small>'+esc(r.status)+' · '+esc(ready.label)+'</small></p>'+(hold?'<p class="error">'+esc(hold)+'</p>':'')+(check?.site?'<p>'+esc(check.site)+(ready.visit?'':' · unconfirmed')+'</p>':'')+'</div><div class="atlas-actions">'+call+visit+'<button class="'+(call?'btn':'primary')+'" data-atlas-check="'+i+'">Company details</button>'+(r.eligible&&!hold?'<button class="btn" data-atlas-pick="'+i+'">Save prospect</button>':'')+'</div><details class="atlas-evidence"><summary>Sources &amp; evidence</summary><a class="btn" href="'+esc(r.sourceUrl)+'" target="_blank" rel="noopener noreferrer">Company register ↗</a>'+atlasMapLink(r,'Maps ↗')+'<small>Buying intent unknown. Registered office is not a confirmed trading site.</small></details></article>';
+  return '<article class="atlas-card"><div><small class="atlas-sector">'+esc(r.sectorLabel)+' · '+esc(r.registeredOfficeDistrict)+' registered office</small><h3>'+esc(r.name)+'</h3><p>'+esc(r.reason)+'</p><small>Explore: '+esc(r.commercial.products.join(' · ')||'Qualify first')+'</small>'+(r.eligible&&!hold?'<p class="atlas-advice" data-atlas-advice="'+esc(atlasProfile(r.sicCodes))+'">'+esc(atlasAdviceText(atlasProfile(r.sicCodes),r.commercial))+'</p>':'')+'<p><small>'+esc(r.status)+' · '+esc(ready.label)+'</small></p>'+(hold?'<p class="error">'+esc(hold)+'</p>':'')+(check?.site?'<p>'+esc(check.site)+(ready.visit?'':' · unconfirmed')+'</p>':'')+'</div><div class="atlas-actions">'+call+visit+'<button class="'+(call?'btn':'primary')+'" data-atlas-check="'+i+'">Company details</button>'+(r.eligible&&!hold?'<button class="btn" data-atlas-pick="'+i+'">Save prospect</button>':'')+'</div><details class="atlas-evidence"><summary>Sources &amp; evidence</summary><a class="btn" href="'+esc(r.sourceUrl)+'" target="_blank" rel="noopener noreferrer">Company register ↗</a>'+atlasMapLink(r,'Maps ↗')+'<small>Buying intent unknown. Registered office is not a confirmed trading site.</small></details></article>';
  }).join("");
  return '<p class="muted" role="status">'+(atlasCatalogueSource==="shared"?'Shared Companies House catalogue':'Saved Companies House catalogue')+' · '+esc(a.sourceDate)+(atlasCatalogueWarning?' · '+esc(atlasCatalogueWarning):'')+'</p><form id="atlas-one-form" class="atlas-search" role="search"><label for="atlas-one-query">Find a business or area</label><div><input id="atlas-one-query" value="'+esc(atlasSearchText)+'" placeholder="e.g. warehouses in SA11, or company name" autocomplete="off"><button class="primary" type="submit">Find</button></div></form><div class="atlas-results-head"><div><h2>Your prospect shortlist</h2><small>'+atlasResults.total.toLocaleString("en-GB")+' matches · ranked by research readiness and sector, not buying likelihood</small></div><button class="btn" data-atlas-clear>Reset</button></div>'+(rows||'<p class="atlas-empty">No matches in the available catalogue. Try another company name or postcode.</p>')+'<div class="toolbar"><button class="btn" data-atlas-page="-1" '+(atlasResults.page===0?"disabled":"")+'>Previous</button><small>Page '+(atlasResults.page+1)+' of '+atlasResults.pages+'</small><button class="btn" data-atlas-page="1" '+(atlasResults.page+1>=atlasResults.pages?"disabled":"")+'>Next</button></div><details class="sell-more atlas-admin"><summary>Advanced search &amp; data sources</summary><p>'+a.count.toLocaleString("en-GB")+' research candidates · snapshot '+esc(a.sourceDate)+' · '+a.malformedRows+' malformed rows excluded</p><div class="toolbar"><input id="atlas-district" aria-label="Registered office district" placeholder="Area SA or district SA11" value="'+esc(atlasFilter.districtPrefix)+'"><select id="atlas-sector" aria-label="Sector">'+Object.entries(atlasSectors).map(([k,v])=>'<option value="'+k+'" '+(k===atlasFilter.sector?"selected":"")+'>'+esc(v)+'</option>').join("")+'</select><input id="atlas-query" aria-label="Company name" placeholder="Company name or number" value="'+esc(atlasFilter.query)+'"><button class="primary" data-atlas-search>Search</button></div><a class="btn" href="/atlas-map.html">Territory map ↗</a></details>'+atlasSavedPanel()+file;
 }
@@ -450,6 +453,7 @@ function atlasWorkspace(){return '<section class="atlas-one"><div class="atlas-h
 function openAtlas(){close();go("atlas");}
 function bindAtlasWorkspace(){
  if(!atlasStorageLoaded){restoreAtlas();return;}
+ if(atlasCatalogue)void refineAtlas();
  $("#atlas-one-form")?.addEventListener("submit",e=>{e.preventDefault();atlasSearchText=$("#atlas-one-query").value;atlasFilter=atlasOneQuery(atlasSearchText);render();});
  const input=$("#atlas-file");if(input)input.addEventListener("change",async()=>{
   const f=input.files?.[0];if(!f||atlasStorageBusy)return;atlasStorageBusy=true;input.disabled=true;atlasStorageError="";

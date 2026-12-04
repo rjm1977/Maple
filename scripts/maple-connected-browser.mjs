@@ -15,6 +15,8 @@ if(process.env.GITHUB_ACTIONS!=="true"||process.env.VERCEL_ENV!=="preview"||!pro
 const workspace="lab-connected";
 const invoke=async(h,method,body)=>{let out;await h({method,body},{statusCode:200,setHeader(){},end(raw){out={status:this.statusCode,body:JSON.parse(raw)}}});return out;};
 import {createBusinessHandler} from "../src/api/business.js";
+import {createAtlasCatalogueHandler} from "./atlas-catalogue-handler.mjs";
+import {createAtlasIntelligenceHandler} from "./atlas-intelligence-handler.mjs";
 const temp=mkdtempSync(join(tmpdir(),"fsi-browser-"));
 let server,browser,db,recoveryDb;
 try{
@@ -27,12 +29,13 @@ try{
  const disk=join(temp,"database");db=new PGlite(disk);let lab=createLab(db);await lab.initialize();await lab.importSnapshot(workspace,initial);
  let cloud=relationalHandler(lab,workspace);
  const load=()=>invoke(cloud,"GET");
- const assistant=createAssistantHandler(load),business=createBusinessHandler(load);
+ const assistant=createAssistantHandler(load),business=createBusinessHandler(load),atlasIntelligence=createAtlasIntelligenceHandler();
+ const atlasCatalogue=createAtlasCatalogueHandler(async()=>({format:"fsi-atlas-v1",sourceDate:today,count:1,malformedRows:0,records:[{companyNumber:"00001234",name:"Fictional Metal Fabricator",registeredOfficeDistrict:"SA11",sicCodes:["25110"],premisesVerified:false,buyingIntent:"Unknown"}]}));
  const response=(res,status,data)=>{res.writeHead(status,{"Content-Type":"application/json","Cache-Control":"no-store"});res.end(JSON.stringify(data));};
  server=createServer(async(req,res)=>{try{const path=new URL(req.url,"http://localhost").pathname;
- if(["/api/state","/api/assistant","/api/business"].includes(path)){
+ if(["/api/state","/api/assistant","/api/business","/api/atlas-catalogue","/api/atlas-intelligence"].includes(path)){
  let raw="";for await(const chunk of req)raw+=chunk;const body=raw?JSON.parse(raw):undefined;
- const h=path==="/api/state"?cloud:path==="/api/assistant"?assistant:business;
+ const h=path==="/api/state"?cloud:path==="/api/assistant"?assistant:path==="/api/atlas-catalogue"?atlasCatalogue:path==="/api/atlas-intelligence"?atlasIntelligence:business;
  const result=await invoke(h,req.method,body);
  if(path==="/api/state"&&req.method==="PUT"&&result.status===200)writes++;
  if(path==="/api/assistant"&&req.method==="POST"){aiCalls++;aiResult=result;console.log("FSI REAL AI RESPONSE status="+result.status+" accepted="+(result.body.result?.diagnostics?.providerAccepted??"unknown")+" provider opportunities="+(result.body.result?.diagnostics?.providerOpportunities??"unknown")+" explicit dated tasks="+(result.body.result?.diagnostics?.explicitDatedTasks??"unknown"));}
@@ -68,6 +71,7 @@ try{
  await page.locator("[data-stock-open]").first().click();await page.locator("[data-stock-clear]").click();await page.locator("#stock-label").waitFor({state:"detached"});assert.equal((await load()).body.state.settings.stockFocus,undefined);assert.equal(writes,4);
  await page.locator("[data-business-open]").click();await page.locator("#business-question").fill("What is my open pipeline worth?");await page.locator("#business-submit").click();await page.locator("#business-results").getByRole("heading",{name:"Open pipeline"}).waitFor();await page.locator("#business-results [data-business-evidence]").first().click();await page.locator("[data-business-back]").click();await page.locator("#business-results").getByRole("heading",{name:"Open pipeline"}).waitFor();await page.locator("#business-question").fill("Show open pipeline for Fictional Engineering");await page.locator("#business-submit").click();await page.locator("#business-results").getByText("Account: Fictional Engineering",{exact:true}).waitFor();await page.locator("#business-question").fill("Show open pipeline in Nonexistent Town");await page.locator("#business-submit").click();await page.locator("#business-results").getByText("No exact recorded depot",{exact:false}).waitFor();await page.locator("#business-question").fill("Anything promising?");await page.locator("#business-submit").click();await page.locator("#business-submit").waitFor({state:"visible"});await page.waitForFunction(()=>!document.querySelector("#business-submit")?.disabled,{},{timeout:25000});assert.equal(businessAI?.mode,"ai-suggestion","Live classifier did not suggest a report: "+JSON.stringify(businessAI?.ai||{}));assert.equal(businessAI.ai.status,"ok");assert.equal(businessAI.ai.httpStatus,200);assert.equal(businessAI.ai.model,"openai/gpt-oss-20b");await page.locator("#business-results [data-business-example]").click();await page.locator("#business-results h2").waitFor();console.log("FSI REAL GROQ REPORT SUGGESTION PASSED: live classifier, explicit confirmation and real SQL answer.");await page.locator("#modal [data-close]").last().click();assert.equal(writes,4);console.log("FSI REAL SQL BUSINESS REPORT PASSED: question, calculated answer, source evidence, account scope, invalid town, no writes.");
  await page.setViewportSize({width:390,height:844});await page.locator("[data-capture-account]").first().waitFor();assert.equal(await page.locator("body").evaluate(el=>el.scrollWidth>innerWidth+3),false,"Mobile page overflows horizontally");
+ await page.setViewportSize({width:1360,height:900});await page.locator('#sidebar [data-view="atlas"]').click();await page.locator("#atlas-one-query").waitFor();await page.locator("[data-atlas-advice]").filter({hasText:"AI-assisted focus:"}).waitFor({timeout:25000});assert.equal(writes,4);assert.equal((await load()).body.state.companies.length,1);console.log("MAPLE ATLAS LIVE GROQ PASSED: automatic sector advice through actual Chromium, shared catalogue and zero CRM writes.");
  assert.deepEqual(errors,[]);
  const final=await lab.read(workspace);assert.equal(final.version,5);const backup=await lab.exportBackup(workspace);
  await browser.close();browser=null;await new Promise(resolve=>server.close(resolve));server=null;
