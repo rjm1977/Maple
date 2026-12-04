@@ -14,6 +14,8 @@ def main():
     token=os.environ.get("ATLAS_D1_IMPORT_TOKEN")
     if not token:sys.exit("Import credential not configured")
     preflight()
+    # Fail before downloading source data if the exact build credential cannot write D1.
+    subprocess.run([sys.executable,"scripts/atlas_cf_write_probe.py"],check=True,timeout=90)
     base={k:v for k,v in os.environ.items() if k not in {"ATLAS_D1_IMPORT_TOKEN","CLOUDFLARE_API_TOKEN","GROQ_API_KEY","GITHUB_TOKEN"}}
     with tempfile.TemporaryDirectory(prefix="maple-atlas-recovery-") as d:
         root=Path(d)
