@@ -38,15 +38,28 @@ export async function discover(input,env,fetcher=fetch){
  if(env.COMPANIES_HOUSE_API_KEY){try{const q=new URLSearchParams({location:p.district,company_status:"active",sic_codes:"10110,10120,10390,10890,16100,16230,22290,25110,25620,25990,28220,31090,38320,49410,52103,52102,52290,46900",size:"100"});const d=await get("https://api.company-information.service.gov.uk/advanced-search/companies?"+q,{headers:{Authorization:"Basic "+btoa(env.COMPANIES_HOUSE_API_KEY+":")}},fetcher);if(!Array.isArray(d.items))throw Error("Unexpected company response");rows.push(...companyRows(d.items,p.district));sources.push({name:"Companies House",status:Number(d.hits)>100?"partial":"live"});}catch{sources.push({name:"Companies House",status:"unavailable"});}}else sources.push({name:"Companies House",status:"not connected"});
  return {district:p.district,requested:p.full||p.district,scope:"Postal district, not exact walking distance. Sector fit is not confirmed buying intent.",checkedAt:new Date().toISOString(),sources,prospects:dedup(rows),attribution:"FSA data: Open Government Licence v3.0. Companies House data: Open Government Licence."};
 }
-export async function atlasSearch(input,env){
+export async function atlasSearch(input,env,{fetcher=fetch,now=()=>new Date()}={}){
  const p=postcode(input);if(!p)return {status:400,error:"Enter a postcode in the supported sales territory, e.g. SA11."};
+ const time=now(),day=time.toISOString().slice(0,10);
  const cached=await env.DB.prepare("SELECT payload,checked_at FROM fusion_atlas_cache WHERE district=?").bind(p.district).first();
- if(cached&&Date.now()-Date.parse(cached.checked_at)<86400000)return {status:200,...JSON.parse(cached.payload),requested:p.full||p.district,cached:true};
- const day=new Date().toISOString().slice(0,10);
+ const age=cached?time.getTime()-Date.parse(cached.checked_at):Infinity;
+ const fresh=cached&&age>=0&&age<86400000;
+ // Exact postcodes are never silently authorised by a district cache.
+ // A district-only lookup uses no upstream allowance if fresh data exists.
+ if(fresh&&!p.full)return {status:200,...JSON.parse(cached.payload),requested:p.district,cached:true};
  const cap=await env.DB.prepare("INSERT INTO fusion_atlas_budget(day,calls) VALUES(?,1) ON CONFLICT(day) DO UPDATE SET calls=calls+1 WHERE calls<15").bind(day).run();
- if(cap.meta?.changes!==1)return {status:429,error:"Today's new search allowance is used. Previously researched districts remain available."};
- let data;try{data=await discover(p.full||p.district,env);}catch(e){console.warn("Atlas discovery failed:",e?.name,e?.message);return {status:503,error:"Postcode or data source could not be verified. No businesses were invented."};}
- if(!data.sources.some(s=>["live","partial"].includes(s.status)))return {status:503,error:"No live business source responded. No businesses were invented."};
+ const fallback=()=>cached&&!p.full?{status:200,...JSON.parse(cached.payload),requested:p.district,cached:true,stale:true,warning:"Showing previously researched district data. Refresh unavailable; confirm current trading details."}:null;
+ if(cap.meta?.changes!==1)return fallback()||{status:429,error:"Today's research allowance is used. Try a previously researched district without a full postcode."};
+ if(fresh&&p.full){
+  try{
+   const geo=await get("https://api.postcodes.io/postcodes/"+encodeURIComponent(p.full),{},fetcher);
+   const admin=geo.result?.admin_district;
+   if(!authorities.has(clean(admin).toLowerCase())||norm(geo.result?.postcode)!==norm(p.full))return {status:400,error:"Full postcode is not verified in the supported territory."};
+   return {status:200,...JSON.parse(cached.payload),requested:p.full,cached:true};
+  }catch{return {status:503,error:"Full postcode could not be verified. Try a district search instead."};}
+ }
+ let data;try{data=await discover(p.full||p.district,env,fetcher);}catch(e){console.warn("Atlas discovery failed:",e?.name,e?.message);return fallback()||{status:503,error:"Postcode or data source could not be verified. No businesses were invented."};}
+ if(!data.sources.some(s=>["live","partial"].includes(s.status)))return fallback()||{status:503,error:"No live business source responded. No businesses were invented."};
  await env.DB.prepare("INSERT INTO fusion_atlas_cache(district,payload,checked_at) VALUES(?,?,?) ON CONFLICT(district) DO UPDATE SET payload=excluded.payload,checked_at=excluded.checked_at").bind(p.district,JSON.stringify(data),data.checkedAt).run();
  return {status:200,...data,cached:false};
 }
