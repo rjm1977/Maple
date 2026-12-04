@@ -71,3 +71,25 @@ test("valid Groq result avoids fallback",async()=>{
  const fetcher=async()=>Response.json({choices:[{finish_reason:"stop",message:{content:"Synthetic response"}}]});
  const result=await routeAI(env,"test",{fetcher});assert.equal(result.provider,"groq");assert.equal(fallback,0);
 });
+
+test("browser pilot uses protected isolated synthetic cloud state with compare-and-swap",async()=>{
+ const {db,sql}=makeDB();sql.exec(readFileSync(new URL("./migrations/0002_fusion_demo.sql",import.meta.url),"utf8"));
+ const env={DB:db,FUSION_DEMO_CODE:"fixture-demo-code-not-real",FUSION_DEMO_EXPIRES:"2099-01-01T00:00:00Z"};
+ const origin="https://maple.example";
+ const get=(path,cookie="")=>new Request(origin+path,{headers:{Cookie:cookie}});
+ const post=(path,body,cookie="",site=origin)=>new Request(origin+path,{method:"POST",headers:{"Content-Type":"application/json",Origin:site,Cookie:cookie},body:JSON.stringify(body)});
+ const landing=await worker.fetch(get("/"),env);assert.equal(landing.status,200);assert.match(await landing.text(),/Your sales desk, in the cloud/);
+ assert.equal((await worker.fetch(get("/demo/state"),env)).status,401);
+ assert.equal((await worker.fetch(post("/demo/login",{code:"bad"}),env)).status,401);
+ assert.equal((await worker.fetch(post("/demo/login",{code:env.FUSION_DEMO_CODE},"","https://other.example"),env)).status,403);
+ const login=await worker.fetch(post("/demo/login",{code:env.FUSION_DEMO_CODE}),env);assert.equal(login.status,200);
+ const cookie=login.headers.get("Set-Cookie").split(";")[0];assert.match(login.headers.get("Set-Cookie"),/HttpOnly/);
+ const initial=await (await worker.fetch(get("/demo/state",cookie),env)).json();assert.equal(initial.stage,0);
+ const results=await Promise.all([worker.fetch(post("/demo/advance",{revision:0},cookie),env),worker.fetch(post("/demo/advance",{revision:0},cookie),env)]);
+ assert.deepEqual(results.map(x=>x.status).sort(),[200,409]);
+ const stored=await (await worker.fetch(get("/demo/state",cookie),env)).json();assert.equal(stored.stage,1);assert.equal(stored.revision,1);
+ assert.equal((await worker.fetch(get("/api/state",cookie),env)).status,401);
+ assert.equal(sql.prepare("SELECT COUNT(*) n FROM fusion_state").get().n,0);
+ env.FUSION_DEMO_EXPIRES="2000-01-01T00:00:00Z";
+ assert.equal((await worker.fetch(get("/demo/state",cookie),env)).status,401);
+});
