@@ -22,6 +22,7 @@ export function normalise(source) {
 // Reject corrupt snapshots before any cloud write. Existing stored records are never silently deleted.
 export function validateStateIntegrity(state) {
   const companyIds = new Set(state.companies.map(x => x.id));
+  const atlasNumbers=new Set(),atlasEvidence=new Set(),atlasTasks=new Set(),companyIndex=new Map(state.companies.map(c=>[c.id,c]));
   const mustLink = new Set(["contacts","sites","equipment","opportunities"]);
   const primary = new Set(), hunterSources=new Set(), hunterTasks=new Set(), activityIndex=new Map(state.activities.map(a=>[a.id,a]));
   const sites=new Map(state.sites.map(r=>[r.id,r])),deals=new Map(state.opportunities.map(r=>[r.id,r]));
@@ -41,6 +42,9 @@ export function validateStateIntegrity(state) {
         const deal=deals.get(row.opportunityId);
         if(!deal||deal.companyId!==row.companyId||(row.siteId&&deal.siteId&&row.siteId!==deal.siteId))throw new Error("Invalid opportunity link in "+key);
       }
+      if(key==="companies"&&row.companiesHouseNumber){if(typeof row.companiesHouseNumber!=="string"||!/^[A-Z0-9]{8}$/.test(row.companiesHouseNumber)||atlasNumbers.has(row.companiesHouseNumber))throw Error("Invalid or duplicate Companies House number");atlasNumbers.add(row.companiesHouseNumber);}
+      if(key==="activities"&&row.atlasCompanyNumber){const c=companyIndex.get(row.companyId);if(typeof row.atlasCompanyNumber!=="string"||!/^[A-Z0-9]{8}$/.test(row.atlasCompanyNumber)||row.sourceUrl!=="https://find-and-update.company-information.service.gov.uk/company/"+row.atlasCompanyNumber||!c||(c.companiesHouseNumber&&c.companiesHouseNumber!==row.atlasCompanyNumber)||atlasEvidence.has(row.atlasCompanyNumber))throw Error("Invalid or duplicate Atlas evidence");atlasEvidence.add(row.atlasCompanyNumber);}
+      if(key==="tasks"&&row.atlasCompanyNumber){const a=activityIndex.get(row.sourceActivityId);if(!a||a.companyId!==row.companyId||a.atlasCompanyNumber!==row.atlasCompanyNumber||atlasTasks.has(row.atlasCompanyNumber))throw Error("Invalid or duplicate Atlas task");atlasTasks.add(row.atlasCompanyNumber);}
       if(key==="activities"&&row.hunterSourceId){
         if(typeof row.hunterSourceId!=="string"||!/^fsa:[1-9]\d*$/.test(row.hunterSourceId)||row.sourceUrl!=="https://ratings.food.gov.uk/business/"+row.hunterSourceId.slice(4)||!companyIds.has(row.companyId)||hunterSources.has(row.hunterSourceId))throw Error("Invalid or duplicate Hunter evidence");
         hunterSources.add(row.hunterSourceId);

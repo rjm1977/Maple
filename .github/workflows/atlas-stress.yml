@@ -1,0 +1,20 @@
+name: Maple Workshop Atlas stress gate
+on:
+  push:
+    branches: [test/fsi-engineering]
+    paths: ['src/industrial-atlas.js','src/api/state-contract.js','scripts/atlas-browser-stress.mjs','.github/workflows/atlas-stress.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  stress:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: node scripts/atlas-browser-stress.mjs
