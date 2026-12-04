@@ -7,13 +7,13 @@ const districts=/^([A-Z]{1,2}\d{1,2}[A-Z]?)(?:\d[A-Z]{2})?$/;
 const authorities=new Set(["neath port talbot","swansea","bridgend","cardiff","carmarthenshire","newport","caerphilly","rhondda cynon taf","powys","pembrokeshire","blaenau gwent","merthyr tydfil","torfaen","monmouthshire","vale of glamorgan","bristol, city of","bristol","south gloucestershire","herefordshire, county of","herefordshire","ceredigion"]);
 export function postcode(raw){const s=norm(raw);const m=s.match(districts);if(!m||!allowed.test(m[1]))return null;return {district:m[1],full:s!==m[1]?s.slice(0,-3)+" "+s.slice(-3):null};}
 const districtOf=x=>postcode(x)?.district;
-const legal=/\b(?:limited|ltd|plc|llp)\.?$/i;
+// The FSA publishes trading names, often without legal company suffixes.
 const commercial=/\b(?:industrial estate|business park|trading estate|enterprise park|industrial park|distribution cent(?:re|er)|warehouse|factory|unit\s+[a-z0-9]+|industrial unit)\b/i;
 const category=x=>/manufacturers\/packers/i.test(x)?"Food production":/distributors\/transporters/i.test(x)?"Distribution":"";
 export function foodRows(rows,district){const out=new Map();for(const r of Array.isArray(rows)?rows:[]){
  const id=Number(r.FHRSID),name=clean(r.BusinessName),pc=clean(r.PostCode),cat=category(clean(r.BusinessType)),address=[r.AddressLine1,r.AddressLine2,r.AddressLine3,r.AddressLine4].map(x=>clean(x)).filter(Boolean).join(", ");
- if(!Number.isSafeInteger(id)||id<=0||!cat||!legal.test(name)||!commercial.test(address)||districtOf(pc)!==district||!authorities.has(clean(r.LocalAuthorityName).toLowerCase()))continue;
- out.set("fsa:"+id,{id:"fsa:"+id,name,address:address.slice(0,300),postcode:pc,category:cat,score:cat==="Distribution"?9:8,source:"FSA establishment register",sourceUrl:"https://ratings.food.gov.uk/business/"+id,reason:cat==="Distribution"?"Listed distributor at an industrial address; explore loading and pallet movement.":"Listed food producer at an industrial address; explore indoor materials handling.",next:"Who looks after your materials handling equipment, and when is the fleet next reviewed?",phone:"",premises:"Listed establishment; current occupier not independently verified"});
+ if(!Number.isSafeInteger(id)||id<=0||!cat||!name||!commercial.test(address)||districtOf(pc)!==district||!authorities.has(clean(r.LocalAuthorityName).toLowerCase()))continue;
+ out.set("fsa:"+id,{id:"fsa:"+id,name,address:address.slice(0,300),postcode:pc,category:cat,score:cat==="Distribution"?9:8,source:"FSA establishment register",sourceUrl:"https://ratings.food.gov.uk/business/"+id,reason:cat==="Distribution"?"Listed distributor at an industrial address; explore loading and pallet movement.":"Listed food producer at an industrial address; explore indoor materials handling.",next:"Who looks after your materials handling equipment, and when is the fleet next reviewed?",phone:"",premises:"Listed industrial establishment; legal identity and current occupier not independently verified"});
  }return [...out.values()];}
 export function companyRows(rows,district){const out=new Map();for(const r of Array.isArray(rows)?rows:[]){
  const number=clean(r.company_number),name=clean(r.company_name),a=r.registered_office_address||{},pc=clean(a.postal_code),brief=atlasCommercialBrief(r.sic_codes);
@@ -31,10 +31,10 @@ export async function discover(input,env,fetcher=fetch){
  const sources=[],rows=[];
  try{const headers={Accept:"application/json","x-api-version":"2","accept-language":"en-GB"};const catalogue=await get("https://api.ratings.food.gov.uk/BusinessTypes/basic",{headers},fetcher);
  const types=(catalogue.businessTypes||[]).filter(t=>category(t.BusinessTypeName)&&Number.isInteger(t.BusinessTypeId));if(types.length!==2)throw Error("Category catalogue incomplete");
- const results=await Promise.allSettled(types.map(async t=>{const q=new URLSearchParams({address:p.district,businessTypeId:String(t.BusinessTypeId),pageNumber:"1",pageSize:"100"});const d=await get("https://api.ratings.food.gov.uk/Establishments?"+q,{headers},fetcher);if(!Array.isArray(d.establishments))throw Error("Unexpected register response");return {rows:foodRows(d.establishments,p.district),partial:Number(d.meta?.totalPages)>1};}));
+ const results=await Promise.allSettled(types.map(async t=>{const q=new URLSearchParams({address:p.district,businessTypeId:String(t.BusinessTypeId),pageNumber:"1",pageSize:"100"});const d=await get("https://api.ratings.food.gov.uk/Establishments?"+q,{headers},fetcher);if(!Array.isArray(d.establishments))throw Error("Unexpected register response");return {rows:foodRows(d.establishments,p.district),scanned:d.establishments.length,partial:Number(d.meta?.totalPages)>1};}));
  for(const r of results)if(r.status==="fulfilled")rows.push(...r.value.rows);
- sources.push({name:"Food Standards Agency",status:results.every(r=>r.status==="fulfilled"&&!r.value.partial)?"live":results.some(r=>r.status==="fulfilled")?"partial":"unavailable"});
- }catch{sources.push({name:"Food Standards Agency",status:"unavailable"});}
+ sources.push({name:"Food Standards Agency",status:results.every(r=>r.status==="fulfilled"&&!r.value.partial)?"live":results.some(r=>r.status==="fulfilled")?"partial":"unavailable",scanned:results.reduce((n,r)=>n+(r.status==="fulfilled"?r.value.scanned:0),0)});
+ }catch(e){sources.push({name:"Food Standards Agency",status:"unavailable"});console.warn("Atlas FSA failed:",e?.name,e?.message); }
  if(env.COMPANIES_HOUSE_API_KEY){try{const q=new URLSearchParams({location:p.district,company_status:"active",sic_codes:"10110,10120,10390,10890,16100,16230,22290,25110,25620,25990,28220,31090,38320,49410,52103,52102,52290,46900",size:"100"});const d=await get("https://api.company-information.service.gov.uk/advanced-search/companies?"+q,{headers:{Authorization:"Basic "+btoa(env.COMPANIES_HOUSE_API_KEY+":")}},fetcher);if(!Array.isArray(d.items))throw Error("Unexpected company response");rows.push(...companyRows(d.items,p.district));sources.push({name:"Companies House",status:Number(d.hits)>100?"partial":"live"});}catch{sources.push({name:"Companies House",status:"unavailable"});}}else sources.push({name:"Companies House",status:"not connected"});
  return {district:p.district,requested:p.full||p.district,scope:"Postal district, not exact walking distance. Sector fit is not confirmed buying intent.",checkedAt:new Date().toISOString(),sources,prospects:dedup(rows),attribution:"FSA data: Open Government Licence v3.0. Companies House data: Open Government Licence."};
 }
@@ -45,7 +45,7 @@ export async function atlasSearch(input,env){
  const day=new Date().toISOString().slice(0,10);
  const cap=await env.DB.prepare("INSERT INTO fusion_atlas_budget(day,calls) VALUES(?,1) ON CONFLICT(day) DO UPDATE SET calls=calls+1 WHERE calls<15").bind(day).run();
  if(cap.meta?.changes!==1)return {status:429,error:"Today's new search allowance is used. Previously researched districts remain available."};
- let data;try{data=await discover(p.full||p.district,env);}catch{return {status:503,error:"Postcode or data source could not be verified. No businesses were invented."};}
+ let data;try{data=await discover(p.full||p.district,env);}catch(e){console.warn("Atlas discovery failed:",e?.name,e?.message);return {status:503,error:"Postcode or data source could not be verified. No businesses were invented."};}
  if(!data.sources.some(s=>["live","partial"].includes(s.status)))return {status:503,error:"No live business source responded. No businesses were invented."};
  await env.DB.prepare("INSERT INTO fusion_atlas_cache(district,payload,checked_at) VALUES(?,?,?) ON CONFLICT(district) DO UPDATE SET payload=excluded.payload,checked_at=excluded.checked_at").bind(p.district,JSON.stringify(data),data.checkedAt).run();
  return {status:200,...data,cached:false};
