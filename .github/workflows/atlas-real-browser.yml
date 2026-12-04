@@ -1,7 +1,7 @@
 name: Maple Workshop real Companies House Atlas browser
 on:
   push:
-    branches: [test/fsi-engineering]
+    branches: [test/fsi-engineering, test/atlas-one]
     paths: ['scripts/atlas-real-browser.mjs','scripts/atlas_bulk.py','.github/workflows/atlas-real-browser.yml']
   workflow_dispatch:
 permissions:
