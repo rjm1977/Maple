@@ -44,3 +44,26 @@ jobs:
           try { const r=await probe('https://maple-fusion-pilot.rjmaple.workers.dev/',{signal:AbortSignal.timeout(15000)});console.log('LIVE HTML',r.status,(await r.text()).includes('Where are you selling today')); } catch(e){}
           try {const d=await discover('SA11',{},probe);console.log('ATLAS RESULT',JSON.stringify(d));} catch(e){console.log('DISCOVER ERROR',e.message);}
           NODE
+  research-diagnostics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Inspect actual register categories and local mapped industry
+        run: |
+          node --input-type=module <<'NODE'
+          const hdr={'x-api-version':'2',Accept:'application/json','accept-language':'en-GB'};
+          for(const id of [7,7839]){
+            try{
+              const r=await fetch('https://api.ratings.food.gov.uk/Establishments?address=SA11&businessTypeId='+id+'&pageSize=100&pageNumber=1',{headers:hdr,signal:AbortSignal.timeout(15000)});
+              const j=await r.json(); const rows=j.establishments||[];
+              console.log('FSA',id,'HTTP',r.status,'rows',rows.length,'districts',JSON.stringify([...new Set(rows.map(x=>String(x.PostCode).split(' ')[0]))]),'categories',JSON.stringify([...new Set(rows.map(x=>x.BusinessType))]),'authorities',JSON.stringify([...new Set(rows.map(x=>x.LocalAuthorityName))]),'keys',Object.keys(rows[0]||{}));
+              console.log('COMPANY SAMPLES',JSON.stringify(rows.filter(x=>/\\b(?:ltd|limited|plc|llp)\\.?$/i.test(x.BusinessName)).filter(x=>/^SA11\\s/i.test(x.PostCode)).map(x=>({id:x.FHRSID,name:x.BusinessName,address:[x.AddressLine1,x.AddressLine2,x.AddressLine3,x.AddressLine4].filter(Boolean).join(', '),postcode:x.PostCode,type:x.BusinessType,authority:x.LocalAuthorityName})).slice(0,20)));
+            }catch(e){console.log('FSA ERROR',e.message)}
+          }
+          const geo=await (await fetch('https://api.postcodes.io/outcodes/SA11')).json();
+          const lat=geo.result.latitude,lon=geo.result.longitude;
+          const query='[out:json][timeout:12];(nwr["name"]["man_made"~"^(works|warehouse)$"](around:6500,'+lat+','+lon+');nwr["name"]["industrial"~"^(warehouse|logistics|factory)$"](around:6500,'+lat+','+lon+');nwr["name"]["building"="warehouse"](around:6500,'+lat+','+lon+'););out center 60;';
+          for(const host of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){
+            try{const r=await fetch(host+'?data='+encodeURIComponent(query),{signal:AbortSignal.timeout(20000)});console.log('MAP HTTP',r.status,host);if(!r.ok)continue;const d=await r.json();console.log('MAP ROWS',JSON.stringify((d.elements||[]).filter(e=>e.tags?.name).map(e=>({id:e.id,type:e.type,name:e.tags.name,postcode:e.tags['addr:postcode'],tags:{man_made:e.tags.man_made,building:e.tags.building,industrial:e.tags.industrial},latitude:e.lat||e.center?.lat,longitude:e.lon||e.center?.lon})).slice(0,25)));break;}catch(e){console.log('MAP ERROR',host,e.message)}
+          }
+          NODE
