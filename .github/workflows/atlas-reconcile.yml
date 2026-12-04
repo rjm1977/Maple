@@ -2,7 +2,7 @@ name: Maple Workshop combined Atlas identity and geography
 on:
   push:
     branches: [test/fsi-engineering, test/atlas-one]
-    paths: ['scripts/atlas_reconcile.py','scripts/atlas_reconcile_test.py','scripts/atlas_research.py','scripts/atlas_research_test.py','scripts/atlas_contact_audit.py','scripts/atlas_contact_audit_test.py','.github/workflows/atlas-reconcile.yml']
+    paths: ['scripts/atlas_bulk.py','scripts/atlas_reconcile.py','scripts/atlas_reconcile_test.py','scripts/atlas_research.py','scripts/atlas_research_test.py','scripts/atlas_contact_audit.py','scripts/atlas_contact_audit_test.py','.github/workflows/atlas-reconcile.yml']
   workflow_dispatch:
 permissions:
   contents: read
