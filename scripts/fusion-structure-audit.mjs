@@ -3,6 +3,7 @@
 import {fixture} from "../cloud/fusion/field-test-fixture.mjs";
 import {fieldSearch,fieldDecision} from "../cloud/fusion/atlas-field.mjs";
 import {stateRequest} from "../cloud/fusion/state.mjs";
+import {convertAtlas} from "../cloud/fusion/atlas-conversion.mjs";
 import {EMPTY,recordCount} from "../src/api/state-contract.js";
 import {groqProof,groqProofStatus} from "../cloud/fusion/groq-proof.mjs";
 import worker from "../cloud/fusion/worker.mjs";
@@ -24,9 +25,12 @@ await check("Shared identity: known CRM company excluded from prospect shortlist
 }));
 await check("Saved Atlas prospect has a connected customer or follow-up workflow",()=>withFixture(120,async({db,sql})=>{
  const r=await fieldSearch(db,{postcode:"SA11"});assert.equal((await fieldDecision(db,choose(r,r.prospects[0]))).status,200);
+ const number=r.prospects[0].companyNumber;
+ const first=await convertAtlas(db,{companyNumber:number}),repeat=await convertAtlas(db,{companyNumber:number});
  const state=await (await stateRequest(new Request("https://maple.example/api/state"),db)).json();
- const c=state.state.companies.length,t=state.state.tasks.length;
- return ok(c>0&&t>0,"Saved research exists; canonical CRM companies="+c+", tasks="+t+". No explicit conversion route tested.");
+ const c=state.state.companies.length,t=state.state.tasks.length,e=state.state.activities.length;
+ return ok(first.status===200&&repeat.alreadyConverted&&c===1&&t===1&&e===1,"Explicit conversion and repeat: CRM companies="+c+", tasks="+t+", evidence="+e+"; duplicate-free.");
+
 }));
 await check("Research memory after 1000 restored decisions",()=>withFixture(1005,async({db,sql,snapshot,base})=>{
  const insert=sql.prepare("INSERT INTO atlas_field_memory(company_number,name,district,sic_codes,source_date,snapshot,decision,revision,updated_at) VALUES(?,?,?,?,?,?,'open',2,?)");
@@ -41,16 +45,20 @@ await check("Database rejects direct ready manifest with no pages",()=>withFixtu
  return ok(blocked,"Incomplete direct ready INSERT rejected: "+blocked+" (privileged SQL path, not public API)");
 }));
 await check("Rollback to previous verified snapshot",()=>withFixture(1,async({sql,publish,snapshot})=>{
- publish("2026-12-02");let blocked=false;
+ const newest=publish("2026-12-02");let blocked=false;
  try{sql.prepare("UPDATE atlas_catalogue_current SET snapshot=? WHERE id=1").run(snapshot)}catch{blocked=true}
- return ok(!blocked,"Ordinary pointer rollback blocked by monotonic-date trigger: "+blocked+"; separate recovery mechanism needed.");
+ sql.prepare("INSERT INTO atlas_catalogue_rollback(id,from_snapshot,to_snapshot,reason,approved_at) VALUES(1,?,?,?,?)").run(newest,snapshot,"Synthetic recovery exercise",stamp);
+ sql.prepare("UPDATE atlas_catalogue_current SET snapshot=? WHERE id=1").run(snapshot);
+ const history=sql.prepare("SELECT count(*) n FROM atlas_catalogue_rollback_history").get().n;
+ const consumed=sql.prepare("SELECT count(*) n FROM atlas_catalogue_rollback").get().n===0;
+ return ok(blocked&&history===1&&consumed&&sql.prepare("SELECT snapshot FROM atlas_catalogue_current").get().snapshot===snapshot,"Unapproved downgrade blocked; approved rollback executed, recorded, and approval consumed.");
 }));
 await check("Interrupted Groq proof can recover within same day",()=>withFixture(1,async({db,sql})=>{
  sql.exec(readFileSync(new URL("../cloud/fusion/migrations/0007_groq_proof.sql",import.meta.url),"utf8"));
  sql.prepare("INSERT INTO fusion_groq_proof(day,status,model,started_at) VALUES(?,'running',?,?)").run("2026-12-04","openai/gpt-oss-20b","2026-12-04T09:00:00Z");
  let calls=0;const now=()=>new Date(stamp);
  const r=await groqProof({DB:db,FREE_PLAN_CONFIRMED:"yes",GROQ_API_KEY:"fixture"},{now,fetcher:async()=>{calls++;throw Error("Unexpected call")}});
- return ok(r.proof.status!=="running","Three-hour-old interrupted proof remains "+r.proof.status+"; new provider calls="+calls);
+ return ok(r.proof.status==="failed"&&r.proof.reason==="interrupted-no-retry-today"&&calls===0,"Interrupted receipt closed: "+r.proof.reason+"; new provider calls="+calls);
 }));
 await check("Canonical CRM limits prevent partial writes",()=>withFixture(1,async({db,sql})=>{
  const state=structuredClone(EMPTY);state.companies=Array.from({length:1001},(_,i)=>({id:"c"+i,name:"Fixture "+i}));
