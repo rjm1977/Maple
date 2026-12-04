@@ -4,15 +4,16 @@ import {chromium} from "playwright-core";
 import browserRuntime from "@sparticuz/chromium";
 import {readFile} from "node:fs/promises";
 import {createHandler,integratedPreviewPath} from "../src/api/state.js";
+import {createAtlasCatalogueHandler} from "./atlas-catalogue-handler.mjs";
 const browser=await chromium.launch({executablePath:await browserRuntime.executablePath(),args:["--no-sandbox"],headless:true});
-const home="http://atlas.test",paths=new Set();let raw=null,version=0,fail=false,requests=0;
+const home="http://atlas.test",paths=new Set();let raw=null,version=0,fail=false,requests=0,shared=null;
 const error=(message,status)=>Object.assign(Error(message),{status});
 const store={
  async head(p){paths.add(p);if(!raw)throw error("not found",404);return {etag:'"v'+version+'"'};},
  async get(p){paths.add(p);return {statusCode:200,stream:new Response(raw).body,blob:{etag:'"v'+version+'"'}};},
  async put(p,body,opts){paths.add(p);assert.equal(opts.access,"private");if(fail)throw error("Test storage outage",503);raw=body;return {etag:'"v'+(++version)+'"'};}
 };
-const handle=createHandler(store);
+const handle=createHandler(store),atlasHandle=createAtlasCatalogueHandler(async()=>shared);
 const create=async()=>{
  const c=await browser.newContext({viewport:{width:390,height:844}});
  await c.route("**/*",async r=>{
@@ -21,6 +22,7 @@ const create=async()=>{
    let data,status;await handle({method:r.request().method(),body:r.request().postData()},{statusCode:200,setHeader(){},end(x){data=x;status=this.statusCode;}});
    return r.fulfill({status,body:data,contentType:"application/json"});
   }
+  if(u.pathname==="/api/atlas-catalogue"){let data,status;await atlasHandle({method:r.request().method()},{statusCode:200,setHeader(){},end(x){data=x;status=this.statusCode;}});return r.fulfill({status,body:data,contentType:"application/json"});}
   if(u.pathname.startsWith("/api/"))return r.fulfill({status:200,json:{configured:false}});
   try{return r.fulfill({body:await readFile(new URL("../dist"+(u.pathname==="/"?"/index.html":u.pathname),import.meta.url)),contentType:u.pathname.endsWith(".js")?"text/javascript":u.pathname.endsWith(".css")?"text/css":"text/html"});}catch{return r.fulfill({status:404});}
  });
@@ -56,6 +58,9 @@ try{
  assert.equal(await other.locator("#atlas-district").count(),0);
  await other.getByRole("button",{name:"Open check",exact:true}).click();
  await other.locator("#modal a[href^='tel:']").waitFor();
+ shared={format:"fsi-atlas-v1",sourceDate:today,count:1,malformedRows:0,records:[row]};
+ const {p:fresh,errors:freshErrors}=await create();await atlas(fresh);await fresh.locator("#atlas-one-query").waitFor();assert.match(await fresh.locator("#atlas-body").innerText(),/Shared Companies House catalogue/);assert.equal(await fresh.locator("article.atlas-card").count(),1);assert.equal(await fresh.locator("article.atlas-card a[href^=\"tel:\"]").count(),1);assert.equal(version,2);
+ shared=null;await atlas(fresh);await fresh.locator("#atlas-one-query").waitFor();assert.match(await fresh.locator("#atlas-body").innerText(),/using saved copy/);assert.deepEqual(freshErrors,[]);
  const data=JSON.parse(raw);
  for(const k of ["companies","sites","contacts","activities","tasks","opportunities"])assert.equal(data[k].length,0);
  assert.deepEqual([...paths],[integratedPreviewPath]);assert.equal(version,2);assert.deepEqual([...errors,...otherErrors],[]);
