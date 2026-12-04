@@ -1,6 +1,6 @@
 """One manually triggered, bounded Cloudflare build. Audit dependencies and pin public source archive.
 No production writes, no deploy, no AI. Source files discarded before exit."""
-import hashlib,json,os,subprocess,sys,tempfile,urllib.request,urllib.error,zipfile
+import csv,hashlib,json,os,subprocess,sys,tempfile,urllib.request,urllib.error,zipfile
 from pathlib import Path
 from urllib.parse import urlsplit
 from atlas_cf_preflight import ITEM,read_json
@@ -37,6 +37,9 @@ def source():
             members=[x for x in z.infolist() if Path(x.filename).name.upper()=="ONSPD_NOV_2026_UK.CSV"]
             if len(members)!=1 or members[0].file_size>3_500_000_000:raise ValueError("Expected national CSV absent")
             import io
+            with z.open(members[0]) as raw,io.TextIOWrapper(raw,encoding="utf-8-sig",newline="") as f:fields=next(csv.reader(f))
+            print("ONSPD HEADER",json.dumps(fields),flush=True)
+            print("ONSPD OBSERVED ARCHIVE",json.dumps({"url":url,"sha256":h.hexdigest(),"bytes":n,"month":"2026-11"}),flush=True)
             with z.open(members[0]) as raw,io.TextIOWrapper(raw,encoding="utf-8-sig",newline="") as f:allowed=territory(f)
             if len(allowed)<1000:raise ValueError("Territory too small")
         print("ONSPD OBSERVED PIN",json.dumps({"url":url,"sha256":h.hexdigest(),"bytes":n,"eligiblePostcodes":len(allowed),"month":"2026-11"}),flush=True)
@@ -49,7 +52,7 @@ def source():
     date,parts=max(manifests,key=lambda m:m[0])
     print("COMPANIES HOUSE RELEASE",date,"parts",len(parts),flush=True)
 if __name__=="__main__":
-    if os.environ.get("WORKERS_CI")!="1":sys.exit("Cloudflare CI only")
+    if os.environ.get("WORKERS_CI")!="1" and os.environ.get("GITHUB_ACTIONS")!="true":sys.exit("Disposable cloud CI only")
     audit()
     source()
     print("Source audit complete. No production writes or AI calls.",flush=True)
