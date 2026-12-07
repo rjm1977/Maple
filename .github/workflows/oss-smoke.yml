@@ -1,0 +1,43 @@
+name: Standalone OSS compatibility
+on:
+  push:
+    branches: [engineering/oss-smoke-20261207]
+permissions:
+  contents: read
+concurrency:
+  group: standalone-oss-smoke
+  cancel-in-progress: true
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [forms, documents, grid]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Install pinned candidate dependencies
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: |
+          set -eu
+          case "$ENGINE" in
+            forms) npm install --ignore-scripts --no-audit --no-fund --save-exact survey-core@3.3.0 ;;
+            documents) npm install --ignore-scripts --no-audit --no-fund --save-exact @pdfme/generator@6.2.8 @pdfme/schemas@6.2.8 ;;
+            grid) npm install --ignore-scripts --no-audit --no-fund --save-exact tabulator-tables@6.7.1 playwright@1.65.2
+                  npx --no-install playwright install --with-deps chromium ;;
+            *) exit 1 ;;
+          esac
+          npm ls --depth=0
+      - name: Run actual library tests
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: node "tests/$ENGINE.mjs"
+      - name: Check dependency advisories
+        run: npm audit --audit-level=high
