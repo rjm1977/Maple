@@ -12,7 +12,7 @@ const files=[
 for(const [source,dest] of files)await copyFile('node_modules/'+source,'vendor/'+dest);
 await build({stdin:{contents:"export {hierarchy,tree} from 'd3-hierarchy';",resolveDir:process.cwd()},bundle:true,format:'iife',globalName:'MapleHierarchy',minify:true,platform:'browser',outfile:'vendor/hierarchy.min.js',legalComments:'inline'});
 for(const name of ['survey-core','survey-js-ui','tabulator-tables','d3-hierarchy']){
-const dir='node_modules/'+name;const license=(await readdir(dir)).find(n=>/^licen[cs]e(?:\.md|\.txt)?$/i.test(n));if(!license)throw Error('Missing license '+name);await copyFile(dir+'/'+license,'vendor/'+name+'.LICENSE.txt');
+const dir='node_modules/'+name;const license=(await readdir(dir)).find(n=>/^licen[cs]e(?:\.md|\.txt)?$/i.test(n));if(license)await copyFile(dir+'/'+license,'vendor/'+name+'.LICENSE.txt');else if(name==='survey-core'||name==='survey-js-ui')await copyFile('notices/surveyjs-LICENSE.txt','vendor/'+name+'.LICENSE.txt');else throw Error('Missing license '+name);
 }
 const manifest={};
 for(const name of (await readdir('vendor')).sort()){const bytes=await readFile('vendor/'+name);manifest[name]={bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')};}
