@@ -1,0 +1,4 @@
+import assert from 'node:assert/strict';import {build} from 'esbuild';import {chromium} from 'playwright';import {mkdir} from 'node:fs/promises';
+await mkdir('evidence',{recursive:true});
+await build({stdin:{contents:"import '@google/model-viewer';",resolveDir:process.cwd()},bundle:true,platform:'browser',format:'iife',outfile:'evidence/model.js',legalComments:'linked'});
+const b=await chromium.launch();try{const p=await b.newPage();let requests=0;await p.route('**/*',r=>{requests++;return r.abort()});await p.setContent('<model-viewer aria-label="No verified model supplied"></model-viewer>');await p.addScriptTag({path:'evidence/model.js'});await p.waitForFunction(()=>!!customElements.get('model-viewer'));assert.equal(await p.locator('model-viewer').getAttribute('src'),null);assert.equal(requests,0);console.log('PASS model-viewer registration without unverified model or external downloads');}finally{await b.close()}

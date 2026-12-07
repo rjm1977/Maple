@@ -1,0 +1,48 @@
+name: Visual engine compatibility
+on:
+  push:
+    branches: [engineering/vision-compat-20261207]
+permissions:
+  contents: read
+jobs:
+  visuals:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [charts, hierarchy, components, showroom, styles]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Install isolated dependencies
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: |
+          set -eu
+          case "$ENGINE" in
+            charts) npm install --ignore-scripts --save-exact --no-fund echarts@6.1.0 playwright@1.65.2 ;;
+            hierarchy) npm install --ignore-scripts --save-exact --no-fund d3-hierarchy@3.1.3 ;;
+            components) npm install --ignore-scripts --save-exact --no-fund @awesome.me/webawesome@3.15.0 esbuild@0.28.2 playwright@1.65.2 ;;
+            showroom) npm install --ignore-scripts --save-exact --no-fund @google/model-viewer@4.4.0 esbuild@0.28.2 playwright@1.65.2 ;;
+            styles) npm install --ignore-scripts --save-exact --no-fund @tabler/core@1.8.1 open-props@1.6.0 playwright@1.65.2 ;;
+          esac
+          npm audit --audit-level=high
+          if [ "$ENGINE" != hierarchy ]; then npx --no-install playwright install --with-deps chromium; fi
+      - name: Run real engine checks
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: node "tests/$ENGINE.mjs"
+      - name: Preserve synthetic evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: visual-${{ matrix.engine }}
+          path: |
+            evidence/
+            package-lock.json
+          retention-days: 3
