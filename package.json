@@ -1,0 +1,17 @@
+{
+  "name": "synthetic-library-journey",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "survey-core": "3.3.0",
+    "survey-js-ui": "3.3.0",
+    "tabulator-tables": "6.7.1",
+    "@pdfme/generator": "6.2.8",
+    "@pdfme/schemas": "6.2.8"
+  },
+  "devDependencies": {
+    "playwright": "1.65.2",
+    "esbuild": "0.28.2"
+  }
+}

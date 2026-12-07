@@ -1,0 +1,39 @@
+name: Integrated browser compatibility
+on:
+  push:
+    branches: [engineering/oss-journey-20261207]
+permissions:
+  contents: read
+concurrency:
+  group: synthetic-browser-journey
+  cancel-in-progress: true
+jobs:
+  journey:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Resolve exact versions
+        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Security audit
+        run: npm audit --audit-level=high
+      - name: Build local browser bundles
+        run: node build.mjs
+      - name: Install browser
+        run: npx --no-install playwright install --with-deps chromium
+      - name: Execute integrated fixture
+        run: node journey.mjs
+      - name: Preserve evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: synthetic-evidence
+          path: |
+            evidence/
+            package-lock.json
+          retention-days: 3
