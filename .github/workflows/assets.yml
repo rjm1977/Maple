@@ -1,0 +1,26 @@
+name: Verify upstream browser assets
+on:
+  push:
+    branches: [engineering/fusion-vendor-20261207]
+    paths: ['package.json','build.mjs','.github/workflows/assets.yml']
+permissions:
+  contents: write
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts --no-fund --no-audit
+      - run: npm audit --audit-level=high
+      - run: node build.mjs
+      - name: Preserve public vendor assets and lockfile
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add vendor package-lock.json
+          git commit -m "Pin public upstream vendor assets and notices"
+          git push
