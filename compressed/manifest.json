@@ -1,0 +1,62 @@
+{
+  "d3-hierarchy.LICENSE.txt": {
+    "bytes": 731,
+    "sha256": "2a6d2d5f32ba0b755ddbc1c833f766e30cdbe6ebe9a6d4e3e24427721f0b63d3",
+    "compressedBytes": 475,
+    "compressedSha256": "a91526dd59b3d2a29324b8456f34a725dac533c402680f83bf143f7066fd8bf2"
+  },
+  "hierarchy.min.js": {
+    "bytes": 6092,
+    "sha256": "7a12733743bc65760c16b8cf2d9ef075b29fa4ace948f377f7be814782f819e6",
+    "compressedBytes": 2581,
+    "compressedSha256": "4ccd0bf947fe40e90e66fb0cc9d63f45ced41edd6c84d87652d25e88d7ceb82f"
+  },
+  "survey-core.LICENSE.txt": {
+    "bytes": 1102,
+    "sha256": "ef2cef07ff83d3ab514f530d85b8b86eb5979f2897eabb875cb69c2bbd8ee611",
+    "compressedBytes": 680,
+    "compressedSha256": "71ef5a6aa732e9f7c81ce794e131c78d1e6f77be4e74e0b848d19545c6ca416e"
+  },
+  "survey-core.min.css": {
+    "bytes": 560436,
+    "sha256": "f2e03a9b7af24ad46db2cd3af8cf953a439602ae8481397c5ca05606cbb73a71",
+    "compressedBytes": 54509,
+    "compressedSha256": "450dcbba45471c05d2ccacfd8659e477e85107722f695a0026c26601c592227b"
+  },
+  "survey-js-ui.LICENSE.txt": {
+    "bytes": 1102,
+    "sha256": "ef2cef07ff83d3ab514f530d85b8b86eb5979f2897eabb875cb69c2bbd8ee611",
+    "compressedBytes": 680,
+    "compressedSha256": "71ef5a6aa732e9f7c81ce794e131c78d1e6f77be4e74e0b848d19545c6ca416e"
+  },
+  "survey-js-ui.min.js": {
+    "bytes": 261057,
+    "sha256": "77bdeb21870dc3ee7f815da84105f8a3fe5cfae9ddf78fd55f83a04f70b1b24a",
+    "compressedBytes": 67495,
+    "compressedSha256": "7a07a90f514e1de4cbf3b61794baf6a0631fc2ab71d8968d60b87ccad9a5b24d"
+  },
+  "survey.core.min.js": {
+    "bytes": 2038824,
+    "sha256": "327a1ebf4e19fcd4336161c1ac40c8a09a7e341023670d9f0d68cac7da9feb56",
+    "compressedBytes": 468709,
+    "compressedSha256": "7042199294b7a3f401c93f2667e63d98725533afde02098e8131b0df6d562915"
+  },
+  "tabulator-tables.LICENSE.txt": {
+    "bytes": 1082,
+    "sha256": "191a2ee554684e1064c897b432f0e1bc6dfa714ca045d3f6ea2cf692cbd398b7",
+    "compressedBytes": 660,
+    "compressedSha256": "f57d20e3f8eeef42b2eaa0b2a67b357cc2332302ab638ef49d7e0900e25b8fff"
+  },
+  "tabulator.min.css": {
+    "bytes": 28383,
+    "sha256": "ff598d8e961398e09a8e52ab21740e5ed952c84feebbdacec8f8a362dd3f73db",
+    "compressedBytes": 3940,
+    "compressedSha256": "8853c850d3a9e642319ba1cd7396d0aa278eff677686419a91d22000f75d6fce"
+  },
+  "tabulator.min.js": {
+    "bytes": 455489,
+    "sha256": "4e218e8d309e9b704089e7808f5484f5257ea645ba4e4808c0ae13969500d55c",
+    "compressedBytes": 103572,
+    "compressedSha256": "e7ce4626d05eace9baa4ae9a4eaaf9d2fa9abc24fcfab7f97502c586f8f7ecdd"
+  }
+}
