@@ -1,0 +1,20 @@
+name: Transfer pinned public vendor assets
+on:
+  push:
+    branches: [engineering/fusion-vendor-20261207]
+    paths: ['.github/workflows/vendor-evidence.yml']
+permissions:
+  contents: read
+jobs:
+  evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pinned-public-assets
+          path: vendor/
+          retention-days: 3
