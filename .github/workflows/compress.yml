@@ -1,0 +1,36 @@
+name: Compress public browser assets
+on:
+  push:
+    branches: [engineering/fusion-vendor-20261207]
+    paths: ['.github/workflows/compress.yml']
+permissions:
+  contents: write
+jobs:
+  compress:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Compress and verify every public asset
+        run: |
+          mkdir -p compressed
+          python - <<'PY'
+          import pathlib, json, gzip, hashlib
+          m=json.loads(pathlib.Path('vendor/manifest.json').read_text())
+          for name,meta in m.items():
+              b=pathlib.Path('vendor',name).read_bytes()
+              assert hashlib.sha256(b).hexdigest()==meta['sha256']
+              z=gzip.compress(b,compresslevel=9,mtime=0)
+              assert gzip.decompress(z)==b
+              pathlib.Path('compressed',name+'.gz').write_bytes(z)
+              meta['compressedBytes']=len(z)
+              meta['compressedSha256']=hashlib.sha256(z).hexdigest()
+          pathlib.Path('compressed/manifest.json').write_text(json.dumps(m,indent=2))
+          print('Total compressed bytes:',sum(x['compressedBytes'] for x in m.values()))
+          PY
+      - run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add compressed
+          git commit -m "Verified compressed public browser assets"
+          git push
