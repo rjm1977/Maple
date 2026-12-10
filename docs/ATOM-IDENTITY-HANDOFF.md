@@ -1,0 +1,6 @@
+# C.3.12 isolated identity asset handoff
+The bank builder emits a flat pack. Run python3 scripts/atlas_identity_stage.py <temporary-pack> <new-empty-destination> to produce /identity-bank/manifest.json and /identity-bank/<snapshot>/<two-hex-key>.json. Staging verifies every shard hash, counts and project caps, and refuses overwrite or unrelated files. It prints the manifest raw SHA-256 to pin independently in ATOM. Keep the original Maple industrial catalogue unchanged.
+
+Run the real bulk build only in the existing disposable runner, using the previously reviewed ONS archive and pinned digest and both free-plan/build-approval flags. The current runtime cannot resolve download.companieshouse.gov.uk and a direct download attempt also failed. GitHub Actions remaining included minutes/storage are not verified. No new job or deployment initiated.
+
+The future asset provider must be service-bound only, with no public routes or credentials exposed. Set ATOM_IDENTITY_PUBLIC to that provider, ATOM_IDENTITY_MANIFEST_SHA256 to the verified raw manifest hash, and ATOM_IDENTITY_BANK_ENABLED=yes only after verifying the real catalogue and rollback. Keep ATOM_NATIVE_FREE_CONFIRMED=yes from founder attestation. A future manifest switch requires matching versioned shard files; retain previous deployment version for rollback. No changes to existing assets or Worker here.
