@@ -1,0 +1,20 @@
+// Reconstructed from the live Worker's settings (captured 2026-12-17).
+// This is NOT a working deploy config on its own — the main module (index.js),
+// the UI module and the ~20 binary assets (photos/fonts) still live only in the
+// deployed Worker. See README.md and BASELINE.md for what this snapshot does
+// and does not contain, and how to extend it into something `wrangler deploy`
+// can actually push.
+{
+  "name": "project-gibraltar",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": [],
+  "usage_model": "standard",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "project-gibraltar",
+      "database_id": "8925ce4b-259e-4b26-a1ca-f08becf90a5d"
+    }
+  ]
+}
