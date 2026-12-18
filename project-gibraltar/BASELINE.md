@@ -251,6 +251,36 @@ No backend/index.js change was needed or made. Verified live on XE425
 (`HC STOCK:196`): the box renders with all 8 review items and the button
 copies a complete draft ("Copied." confirmed).
 
+## UX pass: two small fixes (2026-12-18)
+
+Walked the full quoting flow end to end (browse → type → model → machine →
+PDF) across Hangcha, Logisnext and Used CAT, plus search and a narrow
+(mobile-width) viewport, looking for friction. Two small confirmed, fixed,
+and deployed; everything else held up:
+
+- **Search placeholder was silently clipped on every page.** The box
+  (`input[type=search]{width:190px}`, no `text-overflow`) is too narrow for
+  its placeholder `"Find a Hangcha model, e.g. XA430"`, so the browser
+  hard-clips it with no ellipsis — it rendered as `"Find a Hangcha mode"`
+  (missing the final "l", the worked example gone entirely) at every
+  viewport width tried, including 1200px desktop. Shortened the placeholder
+  to `"Find a model"`, matching the aria-label already in place, which fits
+  cleanly.
+- **"1 models" / "2 models" on Logisnext and Used CAT category tiles.**
+  `otherRange()`'s `sub` field always appended the literal string `' models'`
+  regardless of count (unlike the equivalent Hangcha-range code a few lines
+  away, which already pluralizes correctly). Used CAT's "Diesel trucks"
+  (1 model) was the easiest live example. Fixed to match the existing
+  singular/plural pattern.
+
+Everything else in the flow held up: Hangcha and Logisnext machine pages,
+Rivals, the supplier-confirmations block, and the Logisnext PDF all worked
+correctly; Used CAT's read-only summary table (no per-unit quote, links out
+to SWFT's own listings) is by design, not a gap (see the evidence-gating
+investigation above); the narrow-viewport layout itself held up fine aside
+from the placeholder clipping. The one substantial find from this pass was
+the Cab/PDF bug immediately below, which is the more important fix.
+
 ## Fixed: PDF generation broken for 109 Breeze quote-ready units (2026-12-18)
 
 Found during a full end-to-end UX walkthrough (browse → model → machine →

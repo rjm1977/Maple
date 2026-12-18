@@ -193,7 +193,7 @@ h2{font-size:15px;margin:18px 0 6px}
   <div class="brand" onclick="goHome()">Project <b>Gibraltar</b></div>
   <div class="src" id="src">Hangcha stock</div>
   <div class="tools">
-    <input type="search" id="q" placeholder="Find a Hangcha model, e.g. XA430" aria-label="Find a model">
+    <input type="search" id="q" placeholder="Find a model" aria-label="Find a model">
     <label class="tog"><input type="checkbox" id="avail" checked> Available only</label>
   </div>
 </div></header>
@@ -278,7 +278,7 @@ function crumbs(items){return `<nav class="crumbs">${items.map((x,i)=>i<items.le
    const [key,picture]=categoryKey[name]||['unspecified',''];
    const rows=all.filter(r=>r.type===name);
    const counts=refCounts(rows);
-   return {name,key,picture,rows,stock:counts.stock,hash:base+'/'+key,stockLabel:counts.stock+(used?' advertised':' in stock'),totalLabel:counts.total+(used?' advertised':' machines listed'),chips:used?'':chip(counts.due,'on order','warn')+chip(counts.reserved,'reserved','warn')+(counts.other?chip(counts.other,'other'):''),sub:new Set(rows.map(r=>r.model)).size+' models'};
+   return {name,key,picture,rows,stock:counts.stock,hash:base+'/'+key,stockLabel:counts.stock+(used?' advertised':' in stock'),totalLabel:counts.total+(used?' advertised':' machines listed'),chips:used?'':chip(counts.due,'on order','warn')+chip(counts.reserved,'reserved','warn')+(counts.other?chip(counts.other,'other'):''),sub:(m=>m+' model'+(m===1?'':'s'))(new Set(rows.map(r=>r.model)).size)};
   }).sort((a,b)=>b.stock-a.stock||a.name.localeCompare(b.name));
   const g=groups.find(x=>x.key===filter)||(!used&&filter==='electric'?{name:'Electric counterbalance',rows:all.filter(r=>r.type.startsWith('Electric counterbalance'))}:null);
   if(!filter||filter!=='all'&&!g){
