@@ -460,3 +460,34 @@ what overwrote `ui.html`'s animation system mid-session, but the shared D1
 naming conventions and matching dates are circumstantial evidence worth
 knowing about if the Worker changes unexpectedly again: check whether an Atom
 job deploys to this script before assuming it's hand-edited.
+
+## Correction: the per-stat numbering wasn't real Top Trumps (2026-12-18)
+
+Richard asked me to actually study 1980s Top Trumps rather than go on
+vibes, and to review what I'd built against it. Doing that caught a
+mistake: the numbered badge (1-7) I'd added next to every stat on the
+previous pass isn't what real cards did — I'd invented it, and sold it
+to him as "the detail that makes it Top Trumps."
+
+What real decks did, confirmed from several sources (Wikipedia, h2g2,
+pagat.com's rules page, V&A museum catalogue entries): a plain stat list
+with no per-row numbering, plus — on some decks — a single two-character
+code (e.g. "A3") printed once in a card corner, used for an unrelated
+Happy-Families-style matching game, not a per-stat index.
+
+Fixed in `ui.html`:
+- Removed the per-stat counter badges and their CSS entirely.
+- Added `gibIndexCode(m)`: a small deterministic letter+digit code (H/L
+  for Hangcha/Logisnext + a digit derived from the machine's own id/model
+  string) rendered once, in a card corner — the actual mechanism, not an
+  invented one. It's decorative here (there's no real matching-set game
+  to play with forklift listings), but it's now reproducing something
+  real instead of something I made up.
+- Left the gold "TOP" pill, bold sans type, flat band colour and the
+  CN/JP stamp badge as-is — none of those claimed to be literal
+  reproductions of a specific card feature, so no correction needed there.
+
+Verified live on `BREEZE:66`: cards now show a single "H4"-style code in
+the top-right corner, stat rows are plain again, everything else from
+the previous pass (photos, TOP pills, flag badges) still renders
+correctly.

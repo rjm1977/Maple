@@ -168,10 +168,9 @@ h2{font-size:15px;margin:18px 0 6px}
 .gib-rival-icon-fallback{display:none}
 .gib-rival-photo-wrap.gib-rival-photo-fallback img.gib-rival-photo{display:none}
 .gib-rival-photo-wrap.gib-rival-photo-fallback .gib-rival-icon-fallback{display:block;width:100%;height:100%}
-.gib-rival-data{margin:0 9px;padding:0;border:2px solid var(--ink);border-radius:7px;overflow:hidden;counter-reset:gibstat}
-.gib-rival-data div{counter-increment:gibstat;display:grid;grid-template-columns:18px minmax(0,1fr) minmax(0,1.1fr);gap:6px;padding:5px 7px;align-items:center}
-.gib-rival-data div::before{content:counter(gibstat);display:flex;align-items:center;justify-content:center;width:16px;height:16px;background:var(--ink);color:var(--card);font:800 9px/1 Arial,Helvetica,sans-serif;border-radius:3px}
-.gib-rival-primary .gib-rival-data div::before{background:var(--red)}
+.gib-rival-index{position:absolute;top:4px;right:4px;z-index:2;background:var(--card);color:var(--ink);font:800 10px/1 Arial,Helvetica,sans-serif;padding:2px 5px;border:1.5px solid var(--ink);border-radius:4px}
+.gib-rival-data{margin:0 9px;padding:0;border:2px solid var(--ink);border-radius:7px;overflow:hidden}
+.gib-rival-data div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:5px;padding:5px 7px;align-items:center}
 .gib-rival-data div:nth-child(odd){background:var(--tint)}
 .gib-rival-data div+div{border-top:1px solid var(--line)}
 .gib-rival-data dt{font-size:10px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.03em}
@@ -187,7 +186,7 @@ h2{font-size:15px;margin:18px 0 6px}
 .gib-rival-used{margin:10px 0 0;padding:9px 11px;display:flex;justify-content:space-between;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:8px;font-size:13px}
 .gib-rival-used small{display:block;color:var(--muted);font-size:11px}
 .gib-rival-used a{color:var(--red);white-space:nowrap;font-size:12px;font-weight:650}
-@media(max-width:520px){.gib-rival-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.gib-rival-icon{display:none}.gib-rival-data div{display:block}.gib-rival-data div::before{float:left;margin-right:5px}.gib-rival-data dd{text-align:left}.gib-rival-used{align-items:flex-start;flex-direction:column}.gib-rival-top h3{font-size:16px}}
+@media(max-width:520px){.gib-rival-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.gib-rival-icon{display:none}.gib-rival-data div{display:block}.gib-rival-data dd{text-align:left}.gib-rival-used{align-items:flex-start;flex-direction:column}.gib-rival-top h3{font-size:16px}}
 
 .gib-rival-more{margin:6px 10px 0;font-size:11px;color:var(--muted)}
 .gib-rival-more summary{cursor:pointer;font-weight:650;color:var(--ink)}
@@ -268,7 +267,7 @@ function crumbs(items){return `<nav class="crumbs">${items.map((x,i)=>i<items.le
    const cap=m.capacity?m.capacity.toLocaleString('en-GB')+' kg':'To confirm';
    const lift=m.family==='pallet'?'Not compared':m.lift?m.lift.toLocaleString('en-GB')+' mm':'To confirm';
    const status=m.status==='STOCK'?'Listed STOCK':m.status==='SHOWROOM'?'Showroom':m.status==='DUE'?'On order':'Reserved';
-   return `<article class="gib-rival-card"><div class="gib-rival-band">${esc(brand)}</div><div class="gib-rival-top"><div><small>${esc(brand)} ${GIB_FLAG[m.brand]||''}</small><h3>${esc(m.model)}</h3><span class="src">${esc(m.id)}</span></div><div class="gib-rival-icon gib-rival-photo-wrap" aria-hidden="true">${gibRivalPhoto(m)}</div></div><dl class="gib-rival-data"><div><dt>Nominal capacity</dt><dd>${esc(cap)}</dd></div><div><dt>Lift / reference</dt><dd>${esc(lift)}</dd></div><div><dt>Power</dt><dd>${esc(m.power||'To confirm')}</dd></div><div><dt>Wheel layout</dt><dd>${m.wheels?esc(m.wheels+' wheels'):'—'}</dd></div><div><dt>Availability</dt><dd>${esc(status)}</dd></div><div><dt>Made in</dt><dd>${esc(GIB_NATIONALITY[m.brand]||'—')}</dd></div><div><dt>Market profile</dt><dd>${esc(m.profile?.label||'Position to confirm')}</dd></div></dl><a class="gib-rival-link" href="${href}">View machine <span aria-hidden="true">›</span></a></article>`;
+   return `<article class="gib-rival-card"><span class="gib-rival-index" aria-hidden="true">${esc(gibIndexCode(m))}</span><div class="gib-rival-band">${esc(brand)}</div><div class="gib-rival-top"><div><small>${esc(brand)} ${GIB_FLAG[m.brand]||''}</small><h3>${esc(m.model)}</h3><span class="src">${esc(m.id)}</span></div><div class="gib-rival-icon gib-rival-photo-wrap" aria-hidden="true">${gibRivalPhoto(m)}</div></div><dl class="gib-rival-data"><div><dt>Nominal capacity</dt><dd>${esc(cap)}</dd></div><div><dt>Lift / reference</dt><dd>${esc(lift)}</dd></div><div><dt>Power</dt><dd>${esc(m.power||'To confirm')}</dd></div><div><dt>Wheel layout</dt><dd>${m.wheels?esc(m.wheels+' wheels'):'—'}</dd></div><div><dt>Availability</dt><dd>${esc(status)}</dd></div><div><dt>Made in</dt><dd>${esc(GIB_NATIONALITY[m.brand]||'—')}</dd></div><div><dt>Market profile</dt><dd>${esc(m.profile?.label||'Position to confirm')}</dd></div></dl><a class="gib-rival-link" href="${href}">View machine <span aria-hidden="true">›</span></a></article>`;
   }).join('');
   $('#main').innerHTML=head+`<div class="gib-rival-heading" style="margin-top:18px"><h2>${esc(label)}</h2><span class="src">${rows.length} unit${rows.length===1?'':'s'} across Hangcha and Logisnext</span></div>
    ${rows.length?`<div class="gib-rival-grid">${cards}</div>`:`<p class="gib-rival-empty">No current stock in this family across either range.</p>`}
@@ -340,6 +339,12 @@ function gibRivalIcon(m){
 }
 const GIB_NATIONALITY={hangcha:'China',logisnext:'Japan'};
 const GIB_FLAG={hangcha:'<span class="gib-flag">CN</span>',logisnext:'<span class="gib-flag">JP</span>'};
+function gibIndexCode(m){
+  const letter=m.brand==='logisnext'?'L':m.brand==='used'?'U':'H';
+  const s=String(m.id||m.model||'');
+  let h=0; for(let i=0;i<s.length;i++) h=(h*31+s.charCodeAt(i))>>>0;
+  return letter+((h%4)+1);
+}
 function gibRivalPhoto(m){
   const src=m.brand==='logisnext'?`/photo/logisnext/${encodeURIComponent(m.model)}?rev=29`:`/photo/${encodeURIComponent(m.model)}.jpg`;
   const brandName=m.brand==='logisnext'?'Logisnext':'Hangcha';
@@ -353,6 +358,7 @@ function gibRivalCard(m,selected,baseline,index){
   const status=m.status==='STOCK'?'Listed STOCK':m.status==='SHOWROOM'?'Showroom':m.status==='DUE'?'On order':'Reserved';
   const same=m.capacity&&m.capacity===baseline.capacity, liftClass=m.lift&&baseline.lift&&m.lift>=baseline.lift?' gib-match':'';
   return `<article class="gib-rival-card ${selected?'gib-rival-primary':''}">
+    <span class="gib-rival-index" aria-hidden="true">${esc(gibIndexCode(m))}</span>
     <div class="gib-rival-band">${esc(designation)}</div>
     <div class="gib-rival-top"><div><small>${esc(brand)} ${GIB_FLAG[m.brand]||''}</small><h3>${esc(m.model)}</h3><span class="src">${esc(m.id)}</span></div><div class="gib-rival-icon gib-rival-photo-wrap" aria-hidden="true">${gibRivalPhoto(m)}</div></div>
     <dl class="gib-rival-data">
