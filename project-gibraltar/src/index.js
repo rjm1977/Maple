@@ -4939,6 +4939,15 @@ function rowValue(model, label, raw) {
     if (v2.length > 25) v2 = v2.replace(" 3-pin plug", "").replace(" plug", "");
     return v2;
   }
+  if (label === "Cab") {
+    // Cab is exempt from the generic "to be confirmed" shortening above (so the
+    // detail isn't lost), but the Breeze supplier wording is too long for the
+    // PDF's spec-value column at any legible size and throws "Value too long
+    // for quote: Cab". Keep the substance, drop the boilerplate phrasing.
+    let v2 = displayValue(label, raw);
+    if (v2.length > 25) v2 = v2.replace(" included in quoted package", "").replace(" package", "").trim() || "To be confirmed";
+    return v2;
+  }
   return displayValue(label, raw);
 }
 __name(rowValue, "rowValue");

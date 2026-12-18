@@ -251,6 +251,37 @@ No backend/index.js change was needed or made. Verified live on XE425
 (`HC STOCK:196`): the box renders with all 8 review items and the button
 copies a complete draft ("Copied." confirmed).
 
+## Fixed: PDF generation broken for 109 Breeze quote-ready units (2026-12-18)
+
+Found during a full end-to-end UX walkthrough (browse → model → machine →
+"Open quote PDF"): opening the quote PDF for `BREEZE:66` (XA430) threw
+`{"error":"Value too long for quote: Cab"}` instead of returning a PDF —
+the core deliverable of the whole app failing silently behind a link.
+
+Root cause: `rowValue()` in `src/quote/breeze-draft.mjs` (bundled into
+`index.js`) deliberately exempts the "Cab" label from the generic
+"to be confirmed" shortening that other unsure/long values get
+(`if (UNSURE.test(raw) && label !== "Cab") return "To be confirmed";`),
+so the full raw supplier text sails through unshortened. Every one of the
+109 `quote_records` rows (checked via D1 — all Breeze/compiled "quote-ready"
+units, spanning XA430, XC315 and XA435 at least) carries the *exact same*
+Cab value, "Top cover included in quoted package; enclosure to confirm".
+After the existing split-on-`;` step this becomes "Top cover included in
+quoted package" (37 chars), which the PDF's fixed-width spec-value column
+(`VALUE_MAX = 126.1`pt) cannot fit even at the 8.5pt minimum legible size,
+so `renderSwftQuote()` throws rather than render tiny/overflowing text.
+
+Fix: added a `label === "Cab"` branch to `rowValue()`, mirroring the
+existing `"Charger"` branch's pattern (display value, then strip boilerplate
+if still too long) — `" included in quoted package"` / `" package"` are
+stripped once the value exceeds 25 characters, leaving "Top cover" (still
+accurate, just without the padding phrase). Checked for the same failure
+mode across every (label, value) combination actually present in
+`quote_records` and in every `family_rules` row's base values — Cab was the
+only one over the risky length; nothing else needs the same treatment.
+Verified live: `BREEZE:66`, `HC STOCK:130` (XC315) and `BREEZE:108` (XA435)
+all now render a complete PDF with "Cab: Top cover".
+
 ## Cross-range compare page (2026-12-18)
 
 New standalone page, reached from a 4th home-page tile ("Compare across
