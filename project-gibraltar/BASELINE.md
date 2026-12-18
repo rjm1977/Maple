@@ -174,6 +174,55 @@ into a `PUT` — which worked for this repo's very first deploy, earlier in
 its life — no longer does. Add both attributes to every reconstructed part
 regardless of what `GET` shows.
 
+## Rivals now always shows something (2026-12-18)
+
+Studied the Rivals feature in depth and found the strict matcher
+(`compare()` in `rival-engine.mjs`) returns a genuinely empty `rivals: []`
+for any selection where either (a) the selected unit has no parseable
+nominal capacity (e.g. telehandlers, order pickers — `capacity` ends up
+`null`), or (b) it's the only stock unit in its equipment family within a
+25%-capacity band (several singleton/near-singleton categories exist:
+"16T Lithium", "High Level Order picker", "Lithium Rough Terrain",
+"Lithium Telehandler", "Stacker w/ mast move" — all count 1 in stock).
+Confirmed live before the fix: `HC STOCK:326` (T35-100X telehandler)
+returned `rivals:[], matchedModels:0`, and the UI showed a bare "No
+comparable stock model..." message with nothing to compare against.
+
+Added two fallback tiers to `rankRivals()`, only used when the strict
+pass finds nothing:
+- **Tier 2 (`family`)**: same equipment family, capacity requirement
+  dropped — for units where capacity just isn't known or no peer is close
+  enough, but the family itself has other stock.
+- **Tier 3 (`other`)**: no peer in the same family either (a true one-off)
+  — falls back to up to 3 other current stock items of any family, purely
+  as "something to look at", never framed as a technical match.
+
+Each tier is labelled honestly and differently in both the API response
+(`fallbackTier: "family"|"other"|null` on the `/api/rivals` payload) and
+the UI heading/empty-state text, so a looser match is never presented as
+if it were a direct comparison. The strict tier-1 path is completely
+unchanged — confirmed live on `HC STOCK:196` (XE425) that normal
+comparisons still read exactly as before ("4 comparable stock models · 1
+direct-market candidates", no fallback banner). Confirmed tier-3 live on
+`HC STOCK:326` (telehandler): now shows 3 "Other stock" cards with an
+explanatory banner instead of an empty section.
+
+Deployed using the same filename+Content-Type-on-every-part multipart
+format noted above, but via a different technique worth preferring next
+time: fetch the live script bytes once, slice each part's body directly
+off the original `Uint8Array` by byte offset (found via a `latin1`-decoded
+scan of just the ASCII boundary markers/headers — never used as the text
+itself), decode only the 1–2 parts being edited as proper UTF-8, do the
+string edit, re-encode with `TextEncoder`, and leave every other part's
+bytes untouched. This avoids the `TextDecoder("latin1")`-for-everything
+trap: decoding the *whole* multipart body as latin1 and treating that as
+real text mangles any UTF-8 multi-byte character (an on-page "·" or "–"
+becomes two separate latin1 codepoints), so a plain-text old/new string
+replace against that mis-decoded text silently finds zero matches even
+though the text is "right there" when printed. Byte-exact parsing (latin1
+only for position-finding) + proper UTF-8 decode/encode per edited part is
+the reliable pattern.
+
 ## A note on `Atom`
 
 While investigating this, I found that `rjmaple/Atom` is a separate, large,

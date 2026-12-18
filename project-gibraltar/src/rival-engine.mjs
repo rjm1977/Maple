@@ -128,6 +128,30 @@ function compare(a,b,allowDue=false) {
   const market=relation(a,b);
   return {...b,score:score+market.weight,market,reasons,cautions};
 }
+// Fallback tier 2: same equipment family, but nominal capacity is missing or
+// too far apart to compare like-for-like. Used only when strict matching
+// finds nothing, so a selection is never left with no comparison at all.
+function compareFamily(a,b) {
+  if(a.id===b.id&&a.brand===b.brand||a.model===b.model&&a.brand===b.brand)return null;
+  if(!a.family||a.family!==b.family)return null;
+  if(b.status!=='STOCK'&&b.status!=='SHOWROOM')return null;
+  if(a.family==='pallet'&&(a.palletKind==='unknown'||a.palletKind!==b.palletKind))return null;
+  const cautions=['Nominal capacity could not be compared for one or both units – confirm specification directly'],reasons=['Same equipment family'];
+  let score=20;
+  if(a.wheels&&b.wheels){if(a.wheels===b.wheels){score+=5;reasons.push('Same wheel layout');}else cautions.push('Different wheel layout – check manoeuvrability');}
+  if(b.status==='STOCK')score+=3;
+  const market={kind:'family',label:'Family reference',weight:0,note:'Same equipment family; nominal capacity not available for a like-for-like comparison'};
+  return {...b,score,market,reasons,cautions};
+}
+// Fallback tier 3: no other stock of the same family either (a true one-off
+// in the catalogue). Points to other current stock as a last resort, clearly
+// labelled as not a technical comparison.
+function compareAny(a,b) {
+  if(a.id===b.id&&a.brand===b.brand||a.model===b.model&&a.brand===b.brand)return null;
+  if(b.status!=='STOCK'&&b.status!=='SHOWROOM')return null;
+  const market={kind:'other',label:'Other stock',weight:0,note:'No comparable equipment family found in current stock; shown as other available stock, not a technical rival'};
+  return {...b,score:b.status==='STOCK'?2:1,market,reasons:['Other current stock'],cautions:['Different equipment type – not a direct comparison']};
+}
 export function rankRivals(rows,brand,id) {
   rows=rows.map(r=>({...r,profile:profileFor(r)}));
   const selected=rows.find(r=>r.brand===brand&&r.id===id);
@@ -135,6 +159,19 @@ export function rankRivals(rows,brand,id) {
   const matches=rows.map(x=>compare(selected,x)).filter(Boolean).sort((a,b)=>b.score-a.score||a.model.localeCompare(b.model,undefined,{numeric:true})||a.id.localeCompare(b.id,undefined,{numeric:true}));
   const unique=[];const seen=new Set();
   for(const m of matches){const k=m.brand+'|'+m.model;if(!seen.has(k)){unique.push(m);seen.add(k);}}
+  let fallbackTier=null;
+  if(!unique.length){
+    const fam=rows.map(x=>compareFamily(selected,x)).filter(Boolean).sort((a,b)=>b.score-a.score||a.model.localeCompare(b.model,undefined,{numeric:true})||a.id.localeCompare(b.id,undefined,{numeric:true}));
+    const famSeen=new Set();
+    for(const m of fam){const k=m.brand+'|'+m.model;if(!famSeen.has(k)){unique.push(m);famSeen.add(k);}}
+    if(unique.length)fallbackTier='family';
+    else{
+      const any=rows.map(x=>compareAny(selected,x)).filter(Boolean).sort((a,b)=>b.score-a.score||a.model.localeCompare(b.model,undefined,{numeric:true})||a.id.localeCompare(b.id,undefined,{numeric:true}));
+      const anySeen=new Set();
+      for(const m of any){const k=m.brand+'|'+m.model;if(!anySeen.has(k)&&anySeen.size<3){unique.push(m);anySeen.add(k);}}
+      if(unique.length)fallbackTier='other';
+    }
+  }
   const cross=unique.find(m=>m.brand!==brand);
   // Incoming direct rivals remain separate, never counted as stock or promised for delivery.
   const orderRival=rows.filter(r=>r.status==='DUE').map(r=>compare(selected,r,true)).filter(r=>r&&r.market.kind==='direct').sort((a,b)=>b.score-a.score||a.id.localeCompare(b.id,undefined,{numeric:true}))[0]||null;
@@ -142,7 +179,7 @@ export function rankRivals(rows,brand,id) {
   if(best)chosen.push(best);
   if(cross&&cross!==best)chosen.push(cross);
   for(const m of unique)if(chosen.length<3&&!chosen.includes(m))chosen.push(m);
-  return {selected,rivals:chosen.map(({score,...r})=>r),matchedModels:unique.length,directStockModels:unique.filter(r=>r.market.kind==='direct').length,orderRival:orderRival?(({score,...r})=>r)(orderRival):null};
+  return {selected,rivals:chosen.map(({score,...r})=>r),matchedModels:unique.length,directStockModels:unique.filter(r=>r.market.kind==='direct').length,orderRival:orderRival?(({score,...r})=>r)(orderRival):null,fallbackTier};
 }
 export async function rivals(db,brand,id,helpers) {
   if(!['hangcha','logisnext'].includes(brand)||!id||id.length>100)return null;

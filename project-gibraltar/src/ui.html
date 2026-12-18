@@ -334,11 +334,12 @@ async function gibMountRivals(brand,id){
   try{
     const data=await api('/api/rivals?brand='+encodeURIComponent(brand)+'&id='+encodeURIComponent(id));
     if(!sect.isConnected)return;
-    const s=data.selected, list=data.rivals||[], incoming=data.orderRival;
+    const s=data.selected, list=data.rivals||[], incoming=data.orderRival, fallbackTier=data.fallbackTier||null;
     const usedKey=s.family==='electric-counterbalance'?'electric':s.family==='lpg-counterbalance'?'lpg':s.family==='diesel-counterbalance'?'diesel':null;
     const usedRows=usedKey?refs.used.rows.filter(r=>categoryKey[r.type]?.[0]===usedKey):[];
     const usedCount=usedRows.reduce((n,r)=>n+r.stock,0);
-    sect.innerHTML=`<div class="gib-rival-heading"><h2 id="gib-rival-title">Rivals</h2><span class="src">${data.matchedModels} comparable stock model${data.matchedModels===1?'':'s'} · ${data.directStockModels||0} direct-market candidates</span></div>
+    sect.innerHTML=`<div class="gib-rival-heading"><h2 id="gib-rival-title">Rivals</h2><span class="src">${fallbackTier==='family'?'No direct capacity match in stock · showing same-family stock':fallbackTier==='other'?'No comparable family in stock · showing other current stock':`${data.matchedModels} comparable stock model${data.matchedModels===1?'':'s'} · ${data.directStockModels||0} direct-market candidates`}</span></div>
+      ${fallbackTier?`<p class="gib-rival-empty">${fallbackTier==='family'?'Nominal capacity could not be matched for a like-for-like comparison; the cards below are other current stock in the same equipment family.':'No other stock in the same equipment family was found; the cards below are other current stock, shown for reference only.'}</p>`:''}
       ${incoming?`<div class="gib-rival-used" style="margin:0 0 10px"><div><b>${esc(incoming.brand==='logisnext'?'Logisnext':'Hangcha')} ${esc(incoming.model)}</b> <span class="src">· Same-market candidate · On order</span><small>Not in stock · ${esc(incoming.profile.label)} · delivery and allocation to confirm</small></div><a href="#/${incoming.brand==='logisnext'?'logisnext/':''}machine/${encodeURIComponent(incoming.id)}">View incoming machine ›</a></div>`:''}
       ${list.length?`<div class="gib-rival-grid">${gibRivalCard(s,true,s,-1)}${list.map((m,i)=>gibRivalCard(m,false,s,i)).join('')}</div>`:`<p class="gib-rival-empty">No comparable stock model with adequate nominal capacity and matching equipment type. ${!s.capacity?'Selected capacity is not available.':''}</p>`}
       <p class="gib-rival-foot">Ranked by evidenced market positioning and nominal stock information, not actual application suitability. Family positioning is not a durability or price claim. Confirm fitted mast, residual capacity, load centre, dimensions, attachments, price, margin, warranty and availability before quoting.</p>
