@@ -53611,7 +53611,7 @@ function familyDraft(rule, stock, facts = {}) {
   const note = readNotes(stock.notes);
   let refMap = {};
   try { for (const t of JSON.parse(stock.reference || "[]")) refMap[t[0]] = t[1]; } catch {}
-  const atomCab = facts.Cab && /(full|semi) cab/i.test(facts.Cab.value) ? /full/i.test(facts.Cab.value) ? "Full cab" : "Semi cab" : null;
+  const atomCab = facts.Cab ? (/(full|semi) cab/i.test(facts.Cab.value) ? (/full/i.test(facts.Cab.value) ? "Full cab" : "Semi cab") : /open overhead guard|no enclosed cab/i.test(facts.Cab.value) ? "Open guard" : null) : null;
   const cabFact = note.cab || atomCab || refMap.Cab;
   const cabText = cabFact || rule.openCab || TBC;
   const rowNames = rule.kind === "ic" ? IC_ROWS : ELECTRIC_ROWS;
@@ -53652,7 +53652,8 @@ function familyDraft(rule, stock, facts = {}) {
   if (note.raw) review.unshift(`Stock list note for this machine: "${note.raw}"`);
   if (mast && !known && rule.mastNotes?.[mast.key]) review.push(rule.mastNotes[mast.key]);
   else if (mast && Object.keys(rule.masts).length && !known) review.push(`Mast ${stock.mast} is not in the mast table for this model: closed height and free lift to be confirmed`);
-  if (cabFact) review.push(`Cab: "${cabFact}" from the stock list; confirm specification`);
+  if (atomCab) review.push(`Cab: "${facts.Cab.value}" — ${facts.Cab.source}`);
+  else if (cabFact) review.push(`Cab: "${cabFact}" from the stock list; confirm specification`);
   else if (rule.openCab) review.push(`Cab: "${rule.openCab}" assumed; confirm no cab is fitted`);
   if (note.batteryAh) review.push(`Battery ${note.batteryAh}Ah from the stock list note; voltage 80V per Hangcha XE brochure`);
   if (note.hours) review.push(`Stock list shows ${note.hours} hours on the meter`);
