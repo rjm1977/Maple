@@ -458,8 +458,10 @@ h2{font-size:15px;margin:18px 0 6px}
   <div class="tools">
     <input type="search" id="q" placeholder="Find a model" aria-label="Find a model">
     <label class="tog"><input type="checkbox" id="avail" checked> Available only</label>
+  <button type="button" onclick="var e=document.getElementById('gib-legend');e.hidden=!e.hidden" style="cursor:pointer;background:#fff;border:1px solid #c9c5ba;border-radius:3px;padding:3px 8px;font:inherit;font-size:12px">What do the labels mean?</button>
   </div>
 </div></header>
+<div id="gib-legend" hidden style="max-width:900px;margin:0 auto;padding:8px 16px;font-size:12px;line-height:1.5;background:#fffbe8;border-bottom:1px solid #e0d9b8"><b>STOCK</b> - physically in stock now, ready to allocate. &nbsp; <b>Showroom</b> - on display; available to view before it is sold. &nbsp; <b>Reserved</b> - already allocated to another order. &nbsp; <b>Technical draft</b> - specification recorded but not yet quote-ready. &nbsp; <b>Draft quote</b> - ready to generate a draft PDF quote; price and customer reference are still entered by a person before it is sent.</div>
 <main id="main"><p class="empty">Loading stock⬦</p></main>
 <script>
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -820,7 +822,7 @@ async function gibMountOfferStatus(sect,s){
    if(!panel.isConnected)return;
    if(typeof data?.commercialTermsApproved!=='boolean'||data?.customerIssueAllowed!==false||data?.purchaseAllowed!==false||!Array.isArray(data?.checks))throw Error('Offer status unavailable');
    const checks=data.checks.filter(x=>x&&typeof x.label==='string');
-   panel.innerHTML=`<summary><b>${data.commercialTermsApproved?'Commercial terms checked · application review required':'Customer offer not approved'}</b><span>Not available to buy online</span></summary><div><p>Prototype quotation preview � not for customer issue. A responsible salesperson must confirm the application and approve the final customer offer.</p>${checks.length?`<ul>${checks.map(x=>`<li>${esc(x.label)}</li>`).join('')}</ul>`:''}</div>`;
+   panel.innerHTML=`<summary><b>${data.commercialTermsApproved?'Commercial terms checked · application review required':'Customer offer not approved'}</b><span>Not yet available to buy online</span></summary><div><p>Prototype quotation preview � not for customer issue. A responsible salesperson must confirm the application and approve the final customer offer.</p>${checks.length?`<ul>${checks.map(x=>`<li>${esc(x.label)}</li>`).join('')}</ul>`:''}</div>`;
  }catch(e){if(panel.isConnected)panel.innerHTML='<summary><b>Customer offer status unavailable</b><span>Do not issue</span></summary><div><p>Approval cannot be verified. Do not present a price, delivery promise or purchase option to a customer.</p></div>'}
 }
 
