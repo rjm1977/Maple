@@ -251,6 +251,44 @@ No backend/index.js change was needed or made. Verified live on XE425
 (`HC STOCK:196`): the box renders with all 8 review items and the button
 copies a complete draft ("Copied." confirmed).
 
+## Rivals cards: "Top Trumps" retro restyle + real photos + nationality (2026-12-18)
+
+Richard's reaction to the existing Rivals comparison cards ("Selected
+machine" / "Closest stock alternative" / etc.) was that they're basically
+already a Top Trumps card — asked for it to look the part: retro styling,
+real photos instead of the generic brand/type icon, and the
+manufacturer's country shown on the card.
+
+Changes, in `ui.html` only (no backend/data changes):
+- New `gibRivalPhoto(m)` helper: tries the machine's real photo (the same
+  `/photo/<model>.jpg` and `/photo/logisnext/<model>` endpoints already
+  used elsewhere in the app) inside the card's icon slot, falling back to
+  the existing generic SVG icon on image error (same pattern as the
+  existing `refPhoto()` helper on machine pages).
+- New `GIB_NATIONALITY`/`GIB_FLAG` maps (hangcha → China/CN,
+  logisnext → Japan/JP) feeding a new "Made in" stat row plus a small
+  badge next to the brand name.
+- Retro visual pass on `.gib-rival-card` and friends: thicker card border
+  with an inset hairline (trading-card frame), a serif display font for
+  the model name and stat values, a star marker on whichever stat matches
+  or beats the baseline, and a framed photo box.
+
+One thing caught and fixed before calling it done: the first pass used
+flag emoji (🇨🇳/🇯🇵) for the nationality badge. Flag emoji rendering is
+unreliable across OS/font combinations (this browser rendered the Japan
+flag as a plain dot, and Windows has historically shown two-letter codes
+instead of flags) — unacceptable on a tool customers and staff actually
+use. Replaced with small CSS-styled text badges ("CN"/"JP") that render
+identically everywhere; kept the plain-English "Made in" stat row as the
+reliable primary source of that information either way.
+
+Verified live on `BREEZE:66` (Hangcha) and its Logisnext cross-brand rival:
+real photos render correctly in the framed slot (confirmed via zoomed
+screenshots), "Made in" shows China/Japan correctly, and the CN/JP badges
+render as plain text rather than emoji. Same helpers also apply to the
+cross-range compare page's cards (`comparePage()`, task #18) for
+consistency.
+
 ## Added: error logging and a recentErrors health check (2026-12-18)
 
 Until now, any exception reaching `route()`'s top-level catch returned
