@@ -2,6 +2,9 @@
   "name": "project-gibraltar",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=22.19.0"
+  },
   "scripts": {
     "check-quote-fit": "node scripts/check-quote-fit.mjs",
     "check-syntax": "for f in src/*.js src/*.mjs; do node --check \"$f\" || exit 1; done",
