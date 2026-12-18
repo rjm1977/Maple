@@ -134,6 +134,46 @@ in current stock at all (zero rows in `stock`), so nothing to wire up either.
 Leaving this here rather than quietly dropping it, since the original claim
 was stated as fact in this file and in a reply to the project owner.
 
+## Three more fixes shipped, and a deploy-format gotcha worth keeping (2026-12-18)
+
+Fixed and deployed live, from an earlier UX walkthrough's open items:
+
+- **Search category gap**: the search box only matched the model code
+  substring, so typing a fuel type ("diesel") or a category word ("reach",
+  "telehandler") returned nothing even though those are real, populated
+  categories. `searchPage()` now also matches the model's power and its
+  type's name/sub.
+- **Search state stuck on navigation**: one `render()` served both hash
+  navigation and the search box's live-filter typing, with no way to tell
+  which triggered it. Once you'd typed a search term, any later link click
+  that didn't land specifically on `/model/` or `/machine/` would re-render
+  the stale search results instead of the clicked page, because the search
+  box was never cleared. Search isn't addressable by hash at all, so every
+  hash change is unambiguously real navigation now: `window.onhashchange`
+  clears `#q` before calling `render()`.
+- **Machine deep-link cold-load stall**: the bootstrap awaited
+  `/api/catalogue`, `/api/pictures` *and* `/api/logisnext/catalogue` via
+  `Promise.all()` before the very first render — even for a Hangcha machine
+  deep-link that needs none of the Logisnext data. `refs.logisnext` already
+  has a static embedded fallback, so the live Logisnext fetch is no longer
+  on the critical path; it resolves in the background and only triggers a
+  re-render if the user is actually on a view that uses it when it lands.
+
+**Deploy-format gotcha, worth remembering before the next redeploy from
+this repo**: the Worker's module-upload format has changed since this
+repo's first deploy. Cloudflare's multipart script upload now requires a
+`filename="..."` attribute (and a matching `Content-Type`) on *every* file
+part — not just a bare `name="..."` — for the module resolver to find
+`main_module` and resolve each `import ... from "./whatever.mjs"` by name.
+Without it: `PUT` fails with "Main module name is not present in bundle" or
+"Module not found: file:///bundle/<name>" even though the part is there
+under the right `name`. The live script's own `GET` response doesn't
+return `filename=` or `Content-Type` for any part (it appears to be
+stripped on the way out), so copying the `GET` body's headers verbatim
+into a `PUT` — which worked for this repo's very first deploy, earlier in
+its life — no longer does. Add both attributes to every reconstructed part
+regardless of what `GET` shows.
+
 ## A note on `Atom`
 
 While investigating this, I found that `rjmaple/Atom` is a separate, large,
