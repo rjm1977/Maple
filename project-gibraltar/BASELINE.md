@@ -289,6 +289,40 @@ render as plain text rather than emoji. Same helpers also apply to the
 cross-range compare page's cards (`comparePage()`, task #18) for
 consistency.
 
+## Rivals cards: genuine 1980s Top Trumps pass (2026-12-18)
+
+Richard's follow-up ("study 1980s top trumps ... make them more fab")
+asked for the real thing, not just "retro-ish". Researched what the
+original Dubreq/Waddingtons cards actually looked like rather than
+guessing, and the signature detail turned out to be the small numbered
+badge (1, 2, 3...) to the left of each stat — printed on real cards so
+players could also play the "Happy Families"-style numbered variant.
+That's the one change that makes it unmistakably Top Trumps rather than
+"a card with a border".
+
+Changes, CSS-only (`ui.html`), no markup changes:
+- Numbered stat badges added via a CSS counter on `.gib-rival-data`
+  (`counter-reset`/`counter-increment` + a `::before` pseudo-element) —
+  no JS/template changes needed to get "1 NOMINAL CAPACITY ... 2 LIFT /
+  REFERENCE ..." etc. Badge is red on the primary/selected card, black on
+  the others, matching card accent.
+- Swapped the elegant serif (Georgia) for bold blocky sans ('Arial
+  Black'/Arial) throughout — the original cards used chunky sans display
+  type, not serif; serif read as "antique", not "80s pop".
+- Replaced the plain gradient band with a flat solid tint (gradients are
+  a 2000s thing, not 80s).
+- Replaced the small ★ suffix on winning/matching stats with a proper
+  gold "TOP" pill badge — closer to how a trump stat would actually be
+  called out, and ties to the game's name.
+- Gave the CN/JP nationality badge a dashed-border "stamp" look with a
+  slight rotation, for a bit more period character.
+
+Verified live on `BREEZE:66` and on the `#/compare/electric-counterbalance`
+cross-range page (same card builder, confirmed both pick up the change
+consistently) — numbered badges, bold sans type, gold TOP pills and the
+stamp-style flag all render correctly with real photos still loading in
+their frames.
+
 ## Added: error logging and a recentErrors health check (2026-12-18)
 
 Until now, any exception reaching `route()`'s top-level catch returned
