@@ -56,29 +56,41 @@ changed or who/what changed it. That's exactly the risk this repo exists to
 catch. If something downstream looks wrong, diff this commit against whatever
 gets pulled next rather than assuming nothing moved.
 
-## The ~20 binary assets
+## The ~20 binary assets — now committed too
 
-The deployed script also bundles product photos and two font families
-(`LiberationSans`, `Carlito`) as separate multipart parts — not committed here
-yet (binary transfer through this session's tooling wasn't attempted this
-round). Full list of asset part names as of the 2026-12-17 snapshot:
+All 21 bundled assets (product photos used in quote PDFs, plus the
+LiberationSans and Carlito font families the PDF renderer uses) are committed
+under `assets/`, decoded from the live Worker's multipart response on
+2026-12-18. 3.1MB total. Verified against `index.js`'s own `from "./..."`
+import statements — every path it imports now exists in this repo, with
+nothing left over and nothing missing.
+
+## `rival-engine.mjs` — a module this baseline didn't know existed
+
+While pulling the asset list, a 22nd part turned up that isn't an image or
+font: `rival-engine.mjs`, 15,567 bytes of real source (not bundler output).
+It's genuinely imported and wired into `index.js`:
 
 ```
-./gib-ln-lpg-heavy.jpg          ./gib-ln-lpg-n-large.jpg
-./gib-ln-lpg-n.jpg              ./gib-ln-lpg-p.jpg
-./gib-ln-pbv.jpg                ./gib-ln-em3.jpg
-./gib-ln-ex.jpg                 ./gib-ln-pbp.jpg
-./gib-ln-diesel-heavy.jpg       ./gib-ln-em4.jpg
-./gib-ln-pbf.jpg                ./gib-ln-q.jpg
-./gib-photo-XC320.jpg           ./gib-photo-XE425.jpg
-./gib-ln-diesel-p.jpg
-./7289909672f13c191244ef2d1486ebf18e35d8b5-XA430.jpg
-./0b39aaa0d687c46cd862791bfac7aa10aa794c0d-swft-logo.jpg
-./e618c9422111c121a32d82edc4ffe9564d5f2435-LiberationSans-Regular.ttf
-./9cbcd7b0452d8ed404aae6cd410f9f354132a8aa-LiberationSans-Bold.ttf
-./a689af61717d9a527978f8e56e0cc612f6f7c575-Carlito-Regular.ttf
-./dbbf9085aab04bc01400627b7f3b3c54f6c73a92-Carlito-Bold.ttf
+index.js:54288: import {rivals as gibRivalEngine} from "./rival-engine.mjs";
+index.js:54252: if (path === "/api/rivals") { ... }
 ```
+
+It's a read-only "stock rival" comparison engine — given a brand+id, it
+profiles a machine's market segment (value / performance / industrial /
+high-voltage, by model-number pattern against named manufacturer source
+URLs), finds comparable in-stock or showroom alternatives across Hangcha and
+Logisnext by capacity/lift/wheel-layout/battery-chemistry, scores and ranks
+them, and returns the best same-market and cross-brand candidates plus an
+"incoming" rival still on order. The header comment says
+`// Gibraltar stock rival engine. Read-only; no quote or stock mutations.`
+
+**It's live and callable (`GET /api/rivals?brand=hangcha&id=...`) but nothing
+in `ui.html` calls it.** No fetch to `/api/rivals` anywhere in the client
+code. Whether that's a feature mid-rollout, something ATOM built and hasn't
+wired into the UI yet, or something meant to be called from elsewhere isn't
+knowable from here — worth asking before assuming it's unfinished work versus
+intentionally backend-only.
 
 ## Why `Maple` and not a dedicated `project-gibraltar` repo
 

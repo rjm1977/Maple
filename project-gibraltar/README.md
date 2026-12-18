@@ -31,12 +31,20 @@ src/
   commercial-polish-v32.mjs — REV "gibraltar-commercial-polish-v32-20261217"
   family-package-v2.mjs     — family/master model package compiler + validator
   commercial-package.mjs    — REV "swft-commercial-package-v1-20261217"
+  rival-engine.mjs          — read-only "stock rival" comparison engine; see
+                              BASELINE.md — live backend endpoint
+                              (`/api/rivals?brand=&id=`), not yet called by
+                              ui.html
+assets/                     — the ~20 bundled product photos and two font
+                              families (LiberationSans, Carlito), used by PDF
+                              quote rendering in index.js
 wrangler.jsonc             — reconstructed deploy config (see note inside it)
 BASELINE.md                 — what this snapshot covers, what's missing, why
 ```
 
-Not yet committed: the ~20 binary assets (product photos, two font families)
-the Worker also bundles — see `BASELINE.md` for the full list of names.
+Every file the live `index.js` imports is now accounted for and committed —
+confirmed by diffing index.js's own `from "./..."` import list against this
+repo's contents.
 
 ## How deploys actually happen right now
 
