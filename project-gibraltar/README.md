@@ -48,13 +48,32 @@ repo's contents.
 
 ## How deploys actually happen right now
 
-There's no CI and no `wrangler deploy` wired up yet. The live Worker is a
-multipart/form-data upload via the Cloudflare API
-(`PUT /accounts/{account}/workers/scripts/project-gibraltar`), historically
-done by hand-editing bytes fetched from the live script. That's the gap this
-repo exists to close — once `index.js` and the assets are committed, deploys
-should go through a normal `wrangler deploy` (or an API call built from this
-repo's own files) instead of live byte surgery.
+Every live deploy so far has been a multipart/form-data upload via the
+Cloudflare API (`PUT /accounts/{account}/workers/scripts/project-gibraltar`),
+built by fetching the live script's current bytes and patching just the
+lines that changed — not from this repo's files directly.
+
+`wrangler deploy` now builds successfully from this repo (verified with
+`wrangler deploy --dry-run` on 2026-12-18 — see `wrangler.jsonc`'s `rules`
+for the `.jpg`/`.ttf`/`.html` module-type config that made the bundler
+resolve `src/index.js`'s asset imports, and the symlinks in `src/` that
+point those imports at the real files in `assets/` and `src/ui.html`
+without needing to touch `index.js`'s own import paths). That closes the
+main technical gap, but **no actual `wrangler deploy` has been run against
+the live Worker yet** — switching the live deploy mechanism over is a
+deliberate next step, not something to do casually on a tool a real business
+depends on. Before relying on it for a real deploy: confirm with Richard,
+then either deploy once to a separate preview Worker name to compare
+behaviour against the live site, or do a live deploy at a quiet moment with
+someone watching the site immediately after. Until then, keep using the
+byte-patch technique for live changes (see earlier sessions' pattern in
+`BASELINE.md`) and keep this repo's files in sync with whatever actually
+gets deployed.
+
+```
+npx wrangler deploy --dry-run   # verify the build still succeeds
+npx wrangler dev                # local dev server, once ready to rely on it
+```
 
 ## Testing
 

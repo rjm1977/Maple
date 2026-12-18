@@ -1,15 +1,25 @@
-// Reconstructed from the live Worker's settings (captured 2026-12-17).
-// This is NOT a working deploy config on its own — the main module (index.js),
-// the UI module and the ~20 binary assets (photos/fonts) still live only in the
-// deployed Worker. See README.md and BASELINE.md for what this snapshot does
-// and does not contain, and how to extend it into something `wrangler deploy`
-// can actually push.
+// Working deploy config (2026-12-18) — `wrangler deploy` and `wrangler dev`
+// now build and bundle from this repo's own files (src/index.js, ui.html,
+// and the photo/font assets) instead of the old technique of fetching and
+// byte-patching the live script. See README.md's "Testing" and "Deploying"
+// sections.
+//
+// src/index.js imports the photo/font assets and ui.html by relative path
+// (e.g. "./0b39...-swft-logo.jpg", "./52cc...-ui.html") using the exact
+// hashed names the live Worker's modules already use. Those files live in
+// assets/ and src/ui.html; src/*.jpg, src/*.ttf and the hashed ui.html name
+// are symlinks into them so the relative imports resolve without touching
+// src/index.js (which must stay byte-for-byte deployable the old way too,
+// until this pipeline has fully proven itself).
 {
   "name": "project-gibraltar",
   "main": "src/index.js",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": [],
-  "usage_model": "standard",
+  "rules": [
+    { "type": "Data", "globs": ["**/*.jpg", "**/*.ttf"], "fallthrough": false },
+    { "type": "Text", "globs": ["**/*.html"], "fallthrough": false }
+  ],
   "d1_databases": [
     {
       "binding": "DB",
