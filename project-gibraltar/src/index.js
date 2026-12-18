@@ -54251,6 +54251,7 @@ async function route(request, env2, assets2, ui2) {
     if (path === "/" || path === "/index.html") return new Response(ui2, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
     if (path === "/health") return json({ name: "project-gibraltar", ok: true });
     if (path === "/api/rivals") { const data=await gibRivalEngine(env2.DB,url.searchParams.get("brand"),url.searchParams.get("id"),{classify,power,mastText,lnWheelCount,detail:async r=>r.brand==="hangcha"?machine(env2.DB,r.id):lnBuild(await lnLoad(env2.DB,r.id))});return data?json(data):json({error:"Unknown stock machine"},404); }
+    if (path === "/api/browse") { const data=await gibBrowseStock(env2.DB,url.searchParams.get("family"),{classify,power,mastText,lnWheelCount});return data?json(data):json({error:"Unknown or missing family"},400); }
     if (path === "/api/catalogue") return json(await catalogue(env2.DB));
     if (path === "/api/logisnext/catalogue") return json(await lnCatalogue(env2.DB));
     if (m = path.match(/^\/api\/logisnext\/model\/([A-Z0-9-]{2,30})$/)) { const r = await lnModel(env2.DB,m[1]); return r ? json(r):json({error:"Unknown Logisnext model"},404); }
@@ -54286,7 +54287,7 @@ async function route(request, env2, assets2, ui2) {
 __name(route, "route");
 
 // src/index.mjs
-import {rivals as gibRivalEngine} from "./rival-engine.mjs";
+import {rivals as gibRivalEngine, browseStock as gibBrowseStock} from "./rival-engine.mjs";
 import ui from "./52cc02ff27af542f3f4954661f15f57dbe5dae68-ui.html";
 import R from "./a689af61717d9a527978f8e56e0cc612f6f7c575-Carlito-Regular.ttf";
 import B from "./dbbf9085aab04bc01400627b7f3b3c54f6c73a92-Carlito-Bold.ttf";

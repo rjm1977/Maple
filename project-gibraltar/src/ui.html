@@ -231,12 +231,37 @@ function crumbs(items){return `<nav class="crumbs">${items.map((x,i)=>i<items.le
    ['used','Used CAT','Used Caterpillar machines from SWFT',uc.total+' CAT listings',chip(uc.stock,'advertised'),u.date,'lpg'],
    ['hangcha','Hangcha','New forklifts and warehouse equipment',hc.total+' machines listed',hcChips(hc),CAT.stockDate,'electric-3w']
   ];
-  $('#main').innerHTML=`<h1>Choose a range</h1><p class="lede">All machines in each dated catalogue, with stock status shown separately. Confirm availability before quoting.</p><div class="grid gib-ranges">${source.map(([key,name,desc,total,chips,date,type])=>`<button class="tile" onclick="go('#/range/${key}')"><div class="pic">${PICS[typeOf(type)?.picture]||PICS[typeOf('electric-4w')?.picture]||''}</div><h3>${name}</h3><div class="sub">${desc}</div><div class="gib-count-total">${esc(total)}</div><div class="counts">${chips}</div><small class="gib-photo-note">Snapshot: ${esc(fmtDate(date))}</small></button>`).join('')}</div>`;
+  $('#main').innerHTML=`<h1>Choose a range</h1><p class="lede">All machines in each dated catalogue, with stock status shown separately. Confirm availability before quoting.</p><div class="grid gib-ranges">${source.map(([key,name,desc,total,chips,date,type])=>`<button class="tile" onclick="go('#/range/${key}')"><div class="pic">${PICS[typeOf(type)?.picture]||PICS[typeOf('electric-4w')?.picture]||''}</div><h3>${name}</h3><div class="sub">${desc}</div><div class="gib-count-total">${esc(total)}</div><div class="counts">${chips}</div><small class="gib-photo-note">Snapshot: ${esc(fmtDate(date))}</small></button>`).join('')}<button class="tile" onclick="go('#/compare')"><div class="pic">${PICS[typeOf('electric-4w')?.picture]||''}</div><h3>Compare across ranges</h3><div class="sub">By equipment family, not one machine</div><div class="gib-count-total">See Hangcha, Logisnext &amp; Used CAT together</div></button></div>`;
  }
  const categoryList=(ts)=>`<div class="grid">${ts.map(t=>`<button class="tile" onclick="go('${t.hash}')"><div class="pic">${PICS[t.picture]||''}</div><h3>${esc(t.name)}</h3><div class="sub">${esc(t.sub)}</div><div class="gib-count-total">${esc(t.stockLabel||t.totalLabel)}</div>${t.stockLabel&&t.stockLabel!==t.totalLabel?`<div class="gib-count-secondary">${esc(t.totalLabel)}</div>`:""}<div class="counts">${t.chips}</div></button>`).join('')}</div>`;
  function hangchaRange(){
   const ts=CAT.types.map(t=>({...t,...hcCounts(CAT.models.filter(m=>m.type===t.key))})).filter(t=>!availOnly()||t.available).sort((a,b)=>b.stock-a.stock||a.name.localeCompare(b.name));
   $('#main').innerHTML=crumbs([start,['Hangcha']])+`<h1>Hangcha range</h1><p class="lede">Equipment with the most rows marked STOCK first. Totals include showroom and reserved units. List: ${esc(fmtDate(CAT.stockDate))}. STOCK may include arrivals; confirm the exact truck before quoting.</p>${categoryList(ts.map(t=>({name:t.name,sub:t.sub+' · '+t.models+' model'+(t.models===1?'':'s'),picture:t.picture,stockLabel:t.stock+' in stock',totalLabel:t.total+' machines listed',chips:chip(t.showroom,'showroom')+chip(t.reserved,'reserved','warn'),hash:'#/type/'+t.key})))}`;
+ }
+ const COMPARE_FAMILIES=[['electric-counterbalance','Electric counterbalance (3 & 4-wheel)'],['lpg-counterbalance','LPG counterbalance'],['diesel-counterbalance','Diesel counterbalance'],['pallet','Pallet trucks'],['reach','Reach trucks'],['stacker','Stackers'],['telehandler','Telehandlers'],['rough-terrain','Rough terrain'],['picker','Order pickers'],['access','Scissor lifts / access']];
+ async function comparePage(family){
+  $('#q').hidden=true;$('#avail').closest('label').hidden=true;
+  const picker=`<div class="grid">${COMPARE_FAMILIES.map(([key,label])=>`<button class="tile${family===key?' gib-rival-primary':''}" onclick="go('#/compare/${key}')"><h3>${esc(label)}</h3></button>`).join('')}</div>`;
+  const head=crumbs([start,['Compare across ranges']])+`<h1>Compare across ranges</h1><p class="lede">Pick an equipment family to see comparable stock across Hangcha, Logisnext and Used CAT at once.</p>${picker}`;
+  if(!family){$('#main').innerHTML=head;return;}
+  $('#main').innerHTML=head+`<p class="src" style="margin-top:14px">Loading…</p>`;
+  const data=await api('/api/browse?family='+encodeURIComponent(family));
+  if(!data||!data.rows){$('#main').innerHTML=head+`<div class="note red">Could not load this family.</div>`;return;}
+  const rows=data.rows;
+  const usedKey=family==='electric-counterbalance'?'electric':family==='lpg-counterbalance'?'lpg':family==='diesel-counterbalance'?'diesel':null;
+  const usedRows=usedKey?refs.used.rows.filter(r=>categoryKey[r.type]?.[0]===usedKey):[];
+  const usedCount=usedRows.reduce((n,r)=>n+r.stock,0);
+  const label=COMPARE_FAMILIES.find(([k])=>k===family)?.[1]||family;
+  const cards=rows.map(m=>{
+   const brand=m.brand==='hangcha'?'Hangcha':'Logisnext', href='#/'+(m.brand==='logisnext'?'logisnext/':'')+'machine/'+encodeURIComponent(m.id);
+   const cap=m.capacity?m.capacity.toLocaleString('en-GB')+' kg':'To confirm';
+   const lift=m.family==='pallet'?'Not compared':m.lift?m.lift.toLocaleString('en-GB')+' mm':'To confirm';
+   const status=m.status==='STOCK'?'Listed STOCK':m.status==='SHOWROOM'?'Showroom':m.status==='DUE'?'On order':'Reserved';
+   return `<article class="gib-rival-card"><div class="gib-rival-band">${esc(brand)}</div><div class="gib-rival-top"><div><small>${esc(brand)}</small><h3>${esc(m.model)}</h3><span class="src">${esc(m.id)}</span></div><div class="gib-rival-icon" aria-hidden="true">${gibRivalIcon(m)}</div></div><dl class="gib-rival-data"><div><dt>Nominal capacity</dt><dd>${esc(cap)}</dd></div><div><dt>Lift / reference</dt><dd>${esc(lift)}</dd></div><div><dt>Power</dt><dd>${esc(m.power||'To confirm')}</dd></div><div><dt>Wheel layout</dt><dd>${m.wheels?esc(m.wheels+' wheels'):'—'}</dd></div><div><dt>Availability</dt><dd>${esc(status)}</dd></div><div><dt>Market profile</dt><dd>${esc(m.profile?.label||'Position to confirm')}</dd></div></dl><a class="gib-rival-link" href="${href}">View machine <span aria-hidden="true">›</span></a></article>`;
+  }).join('');
+  $('#main').innerHTML=head+`<div class="gib-rival-heading" style="margin-top:18px"><h2>${esc(label)}</h2><span class="src">${rows.length} unit${rows.length===1?'':'s'} across Hangcha and Logisnext</span></div>
+   ${rows.length?`<div class="gib-rival-grid">${cards}</div>`:`<p class="gib-rival-empty">No current stock in this family across either range.</p>`}
+   ${usedCount?`<div class="gib-rival-used" style="margin-top:14px"><div><b>Used CAT</b> <span class="src">· ${usedCount} power-category listings</span><small>Capacity, condition and configuration not verified per unit; not ranked.</small></div><a href="#/range/used/${usedKey}">View listings ›</a></div>`:''}`;
  }
  const categoryKey={
   'Electric counterbalance':['electric','cb4'],'Electric counterbalance · 3-wheel':['electric-3w','cb3'],'Electric counterbalance · 4-wheel':['electric-4w','cb4'],'Electric counterbalance · wheel layout to confirm':['electric-unknown',''],'LPG counterbalance':['lpg','lpg'],'Diesel counterbalance':['diesel','ic'],'Powered pallet trucks':['pallet','pallet'],
@@ -413,6 +438,7 @@ async function render(){
     if(lnRoute)return await (lnRoute[1]==='model'?lnModelPage(lnRoute[2]):lnMachinePage(lnRoute[2]));
     if(other)return otherRange(other[1],other[2]);
     if(h==='/range/hangcha'&&!q)return hangchaRange();
+    if((m=h.match(/^\/compare(?:\/(.+))?$/)))return await comparePage(m[1]||null);
     if(q&&!/^\/(model|machine)\//.test(h))return searchPage(q);
     if((m=h.match(/^\/type\/(.+)$/)))return typePage(m[1]);
     if((m=h.match(/^\/model\/(.+)$/)))return await modelPage(m[1]);

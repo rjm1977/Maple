@@ -199,3 +199,15 @@ export async function rivals(db,brand,id,helpers) {
   }
   return ranked;
 }
+// Browse one equipment family across both brands at once, without needing
+// a selected unit. Used by the cross-range compare page: pick a family and
+// see every current Hangcha/Logisnext unit in it, sorted by capacity.
+export async function browseStock(db,family,helpers) {
+  if(!family)return null;
+  const [hc,fam,ln]=await Promise.all(Object.values(QUERIES).map(q=>db.prepare(q).all()));
+  const rows=[...hc.results.map(r=>normalHc(r,fam.results,helpers)),...ln.results.map(r=>normalLn(r,helpers))]
+    .filter(r=>r.family===family&&(r.status==='STOCK'||r.status==='SHOWROOM'||r.status==='DUE'))
+    .map(r=>({...r,profile:profileFor(r)}))
+    .sort((a,b)=>(a.capacity??1e9)-(b.capacity??1e9)||a.brand.localeCompare(b.brand)||a.model.localeCompare(b.model,undefined,{numeric:true}));
+  return {family,count:rows.length,rows};
+}

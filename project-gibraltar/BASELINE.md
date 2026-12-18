@@ -251,6 +251,46 @@ No backend/index.js change was needed or made. Verified live on XE425
 (`HC STOCK:196`): the box renders with all 8 review items and the button
 copies a complete draft ("Copied." confirmed).
 
+## Cross-range compare page (2026-12-18)
+
+New standalone page, reached from a 4th home-page tile ("Compare across
+ranges") or `#/compare`: pick an equipment family (not a specific machine)
+and see every current Hangcha + Logisnext unit in that family at once,
+sorted by capacity, with a pointer to Used CAT's matching power category
+underneath. This runs the Rivals idea the other way round — browsing a
+family instead of drilling into one machine first.
+
+Backend: a new exported `browseStock(db,family,helpers)` in
+`rival-engine.mjs`, reusing the *same* `QUERIES`/`normalHc`/`normalLn`/
+`profileFor` normalization that `rivals()` already uses (no new
+classification logic). It filters the combined row set to
+`r.family===family` and status STOCK/SHOWROOM/DUE (RESERVED excluded, same
+convention as the strict Rivals tiers), sorts by capacity ascending then
+brand/model, and returns `{family,count,rows}`. Wired in `index.js` as
+`GET /api/browse?family=<family>` alongside the existing `/api/rivals`
+route, with the same `{classify,power,mastText,lnWheelCount}` helpers.
+
+Frontend: a new `comparePage(family)` in `ui.html`, reached via a new
+`#/compare` / `#/compare/<family>` route. Shows a fixed picker of the 10
+families worth browsing (`COMPARE_FAMILIES`: the 3 cross-brand
+counterbalance families + pallet, which both brands carry, plus the 6
+Hangcha-only families — reach, stacker, telehandler, rough-terrain,
+picker, access — shown honestly as Hangcha-only, not hidden). Selecting
+one fetches `/api/browse` and renders each matching unit as a
+`.gib-rival-card` (the exact card markup/CSS already used by Rivals —
+no new CSS needed), with capacity/lift/power/wheels/availability/market
+profile and a link to the machine page. A null capacity (e.g. the
+telehandler, `HC STOCK:326`) renders "To confirm" rather than breaking.
+
+Verified live: `electric-counterbalance` (335 units across both brands,
+correct capacity ordering, correct brand badges) and `telehandler` (the
+single Hangcha-only unit, `HC STOCK:326`, renders cleanly with "To
+confirm" for the missing capacity). One transient "Not found" was seen on
+the very first `/api/browse?family=...` request right after deploy
+(likely edge propagation lag) — a retry a few seconds later, and every
+request since, succeeded; worth a retry before assuming a deploy broke
+something.
+
 ## A note on `Atom`
 
 While investigating this, I found that `rjmaple/Atom` is a separate, large,
