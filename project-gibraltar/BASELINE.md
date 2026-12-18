@@ -8,6 +8,13 @@ who changed what. This repo exists so that stops being true.
 
 ## What's in here, byte-for-byte from the live Worker
 
+- `src/index.js` — the Worker's main module (2026-12-18 capture): routing,
+  D1 queries, PDF rendering, the inlined SVG icon-generation code
+  (`PICTURES`), and the `bareStockLayout` draft-quote tier. This is
+  esbuild-style bundle output (`tslib`, `__commonJS`/`__name` bundler
+  scaffolding mixed in with the hand-written logic), not hand-authored
+  source on its own — see the note below on how it was captured and on
+  the hash mismatch against the 2026-12-17 fingerprint.
 - `src/commercial-polish-v32.mjs`
 - `src/family-package-v2.mjs`
 - `src/commercial-package.mjs`
@@ -20,39 +27,41 @@ who changed what. This repo exists so that stops being true.
   wrangler config, because the Worker doesn't have one anywhere I could
   find — it was deployed directly via the Cloudflare API.
 
-## What's deliberately NOT in here yet: `index.js`
+## `index.js`: captured, but already proof the Worker keeps changing
 
-The Worker's main module, `index.js`, is **2,432,714 bytes** of esbuild-style
-bundle output (it contains `tslib`, `__commonJS`/`__name` bundler scaffolding
-mixed in with the hand-written routing, D1 queries, PDF rendering and the
-inlined SVG icon-generation code). It is not committed in this snapshot because
-transferring 2.4MB of text through the chat tooling used to assemble this repo
-was impractical in one sitting.
-
-Its content as deployed right now is fingerprinted instead, so a future commit
-can tell whether it's changed since this baseline without needing the bytes:
+`index.js` was first fingerprinted (not copied) on 2026-12-17, because the
+chat-based tool used to assemble this repo caps a single response at roughly
+6,000 tokens and 2.4MB of text didn't fit:
 
 ```
-index.js
+2026-12-17 fingerprint
   size:   2,432,714 bytes
   sha256: eda094f7cf9b22cf5b9d99e8dcab6198ea38421373b73783aff9a8d5233b1f59
-  captured: 2026-12-17
 ```
 
-**Next step for whoever picks this up:** pull `index.js` from the live Worker
-(`GET /accounts/{account}/workers/scripts/project-gibraltar`, parse the
-`multipart/form-data` response, find the part named `index.js`) and commit it
-as `src/index.js`, in full, in one dedicated commit. From that point on, every
-future edit should go through a normal diff — any tool capable of holding the
-whole 2.4MB string can do that in one pass; this snapshot was done through a
-chat-based tool with a response-size limit, which is why it's split out here.
+On 2026-12-18, a way was found to pull the whole file in one call (the same
+tool, with its size cap explicitly disabled for a single request), and it's
+now committed in full as `src/index.js`:
+
+```
+2026-12-18 capture (now committed)
+  size:   2,433,108 bytes
+  sha256: 3e8ae6f0783aebf35dc5fb86a1f9e8bdf174de12fdd3bcb819c9d333cdcaa9f4
+```
+
+**The hash and size don't match the previous day's fingerprint.** That's not
+a transfer artifact — it's evidence the live Worker's main module changed
+between the two captures, less than a day apart, with nothing recording what
+changed or who/what changed it. That's exactly the risk this repo exists to
+catch. If something downstream looks wrong, diff this commit against whatever
+gets pulled next rather than assuming nothing moved.
 
 ## The ~20 binary assets
 
 The deployed script also bundles product photos and two font families
 (`LiberationSans`, `Carlito`) as separate multipart parts — not committed here
-either, same reasoning as `index.js` (binary transfer through this session's
-tooling). Full list of asset part names as of this snapshot:
+yet (binary transfer through this session's tooling wasn't attempted this
+round). Full list of asset part names as of the 2026-12-17 snapshot:
 
 ```
 ./gib-ln-lpg-heavy.jpg          ./gib-ln-lpg-n-large.jpg
