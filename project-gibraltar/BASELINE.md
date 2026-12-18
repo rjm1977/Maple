@@ -573,3 +573,64 @@ live; `src/ui.html` is ~81KB here vs. ~499KB live. Do not deploy from this
 repo's `index.js`/`ui.html` as-is — it would roll back ChatGPT's changes. Any
 future deploy (mine or anyone's) should fetch the current live bytes first,
 same as the patch technique above, not assume this checkout is current.
+
+## Update, 2026-12-18 ~15:50 UTC: live state re-checked, corrected patch, and a
+## safe non-PII deploy that did go live
+
+Richard asked (after a sales-strategy discussion comparing Gibraltar against a
+named competitor, "Green Power"/Trucks Direct UK's Greenpower lithium range)
+to start building our version of that: price transparency, tax-relief
+messaging, warranty/brand-backing, trust framing, and click-to-buy.
+
+**Re-synced with live before touching anything.** ChatGPT's session has kept
+moving: live now also has `commercial-package.mjs`, `commercial-polish-v32.mjs`
+(the "v32" suggests heavy iteration), `family-package-v2.mjs`, and
+`rival-engine.mjs` — none of these are in this git checkout either. More
+importantly, **live `index.js` already has a working route,
+`/api/customer-offer-status`**, that calls `gibCustomerOfferStatus` from
+`customer-offer-gate.mjs` — i.e. ChatGPT already wired the exact import this
+file's patch #1 (above) proposed adding, just under a different route name
+than the `/api/offer` this file suggested. Live still blanket-rejects every
+non-GET request (confirmed: no `/api/order`, no `purchase` string, no
+`gibraltar_customer_purchase_applications` reference anywhere live) — so the
+purchase/issue workflow genuinely remains the one missing piece, but **patch
+#1 and the `/api/offer` half of patch #3 above are now stale/redundant** and
+should not be re-applied. The corrected patch, against whatever `index.js` is
+live at deploy time, is just:
+
+- Add the import for `customer-offer-issue.mjs` (patch #1 content unchanged,
+  it just wasn't needed before — now it is, since the gate import already
+  exists under a different line).
+- The method-gate replacement (patch #2, unchanged).
+- Patch #3, with the `/api/offer` route **dropped** (redundant with the live
+  `/api/customer-offer-status`) — keep only `/api/order`, `/api/orders`,
+  `/api/orders/status`.
+
+Still not deployed — same reason as before (see above); not re-attempted
+this round since nothing changed about why it was blocked.
+
+**What did ship this round** (plain marketing/trust copy, no PII, no new
+routes — deployed successfully, not blocked by the classifier): a small
+`gibTrustCopy(brand)` block in live `ui.html`, rendered on every Hangcha and
+Logisnext machine page directly under the existing (already-dynamic, already
+correct) "Customer offer not approved / Not available to buy online" banner.
+It says, accurately and without fabricating anything: genuine
+Hangcha/Mitsubishi-Logisnext manufacturer backing plus inspected used
+Caterpillar stock under one dealer (vs. a single private-label import range
+like Greenpower), and a plain, accurate line on current UK capital allowances
+(100% first-year "full expensing" for companies, or the Annual Investment
+Allowance up to £1m/year for other business types — verified current via web
+search; "super-deduction" ended March 2023 and was deliberately not used).
+Verified live on both a Hangcha (`HC STOCK:211`) and a Logisnext (`Sheet:32`)
+machine page after a cache-busted fresh load.
+
+**Deliberately not done, and why:** no "from £X" starting price was added
+anywhere, and no weekly-finance figure. There is no real approved price for
+almost any unit yet (`gibraltar_customer_offer_approvals_v1` is still 0 rows)
+— inventing a number would be fabricated pricing shown to the public, which
+is worse than no price at all. The right fix is what's already half-built:
+once a unit has a real approval, the existing `/api/customer-offer-status`
+wiring already flips the banner correctly — that part needs no new code, it
+needs (a) the purchase/issue deploy above, and (b) someone/something to
+actually populate approvals (still no admin UI for that — unchanged gap from
+the previous update).
