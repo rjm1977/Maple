@@ -251,6 +251,32 @@ No backend/index.js change was needed or made. Verified live on XE425
 (`HC STOCK:196`): the box renders with all 8 review items and the button
 copies a complete draft ("Copied." confirmed).
 
+## Added: error logging and a recentErrors health check (2026-12-18)
+
+Until now, any exception reaching `route()`'s top-level catch returned
+`{error: e.message}` to the browser and nothing else — no log, no record,
+no way to notice without someone clicking the exact failing link. That's
+exactly how the 109-unit Cab/PDF bug (below) could have gone unnoticed
+indefinitely if it hadn't been caught by an explicit UX walkthrough.
+
+Added:
+- A new `error_log` table (`id, ts, path, message`).
+- The catch block now `console.error`s (visible via Cloudflare's Workers
+  Logs / `wrangler tail`) and best-effort inserts a row into `error_log`
+  for every exception that reaches it, from any route — logging failures
+  never break the response itself.
+- `/health` now reports `recentErrors`: a count of `error_log` rows from
+  the last 24 hours, so a quick glance (or a future scheduled check) shows
+  whether something's failing repeatedly without needing to open Cloudflare's
+  dashboard or know what to click.
+
+Verified live: hit `/quote/BADID:99999.pdf` (a deliberately unknown
+machine id) to force a real exception through the catch path, confirmed a
+row landed in `error_log` and `/health`'s `recentErrors` went from 0 to 1,
+then deleted that test row. Also re-verified an ordinary quote PDF
+(`BREEZE:66`) still renders normally — the logging is additive and
+doesn't change any response.
+
 ## UX pass: two small fixes (2026-12-18)
 
 Walked the full quoting flow end to end (browse → type → model → machine →

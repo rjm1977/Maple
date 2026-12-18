@@ -54290,6 +54290,10 @@ async function route(request, env2, assets2, ui2) {
       return new Response(hcModelPhoto(assets2,m[1]), { headers: { "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=3600" } });
     return json({ error: "Not found" }, 404);
   } catch (e) {
+    console.error(`[project-gibraltar] ${path}: ${e.message}`);
+    try {
+      await env2.DB.prepare("INSERT INTO error_log (ts, path, message) VALUES (datetime('now'), ?, ?)").bind(path, String(e.message || e)).run();
+    } catch { /* logging must never break the response, and error_log may not exist yet on an older DB */ }
     return json({ error: e.message }, 422);
   }
 }
@@ -54333,7 +54337,14 @@ var index_default = {
   async fetch(request, env2) {
     const path = new URL(request.url).pathname;
     let res;
-    if (path === "/health") res = Response.json({ name: "project-gibraltar", ok: true, passwordOn: !!env2.GIBRALTAR_PASSWORD });
+    if (path === "/health") {
+      let recentErrors = null;
+      try {
+        const row = await env2.DB.prepare("SELECT COUNT(*) AS n FROM error_log WHERE ts > datetime('now','-1 day')").first();
+        recentErrors = row ? row.n : null;
+      } catch { /* error_log may not exist yet on an older DB; health check still succeeds */ }
+      res = Response.json({ name: "project-gibraltar", ok: true, passwordOn: !!env2.GIBRALTAR_PASSWORD, recentErrors });
+    }
     else if (!await authorised(request, env2))
       res = new Response("Project Gibraltar: sign in required", { status: 401, headers: { "WWW-Authenticate": 'Basic realm="Project Gibraltar", charset="UTF-8"', "Cache-Control": "no-store" } });
     else res = await route(request, env2, assets, ui);
