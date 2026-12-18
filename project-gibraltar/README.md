@@ -11,12 +11,13 @@ from a live D1 database of stock.
 
 ## Status of this repo
 
-This is a **baseline snapshot**, started 2026-12-17, not yet a working
-deploy pipeline. All five source files (`index.js` included, captured
-2026-12-18) are committed in full. See `BASELINE.md` for the full detail —
-notably, `index.js`'s hash changed between its 2026-12-17 fingerprint and its
-2026-12-18 capture, confirming the live Worker was modified in between with
-no record of what changed.
+Started as a **baseline snapshot** on 2026-12-17; as of 2026-12-18 it's a
+working CI/CD pipeline — see "How deploys happen now" below. All source
+files are committed in full and re-synced against the live Worker as of
+2026-12-18. See `BASELINE.md` for the full history, including the repeated
+pattern of this repo drifting out of sync with live because changes were
+deployed by API instead of through git — which the pipeline below exists to
+stop happening again.
 
 ## Layout
 
@@ -46,33 +47,49 @@ Every file the live `index.js` imports is now accounted for and committed —
 confirmed by diffing index.js's own `from "./..."` import list against this
 repo's contents.
 
-## How deploys actually happen right now
+## How deploys happen now: GitHub is the source of truth
 
-Every live deploy so far has been a multipart/form-data upload via the
-Cloudflare API (`PUT /accounts/{account}/workers/scripts/project-gibraltar`),
-built by fetching the live script's current bytes and patching just the
-lines that changed — not from this repo's files directly.
+As of 2026-12-18, **this repo is the only thing that should ever change the
+live Worker.** A push to `main` that touches `project-gibraltar/**` runs
+[`.github/workflows/deploy-gibraltar.yml`](../.github/workflows/deploy-gibraltar.yml),
+which:
 
-`wrangler deploy` now builds successfully from this repo (verified with
-`wrangler deploy --dry-run` on 2026-12-18 — see `wrangler.jsonc`'s `rules`
-for the `.jpg`/`.ttf`/`.html` module-type config that made the bundler
-resolve `src/index.js`'s asset imports, and the symlinks in `src/` that
-point those imports at the real files in `assets/` and `src/ui.html`
-without needing to touch `index.js`'s own import paths). That closes the
-main technical gap, but **no actual `wrangler deploy` has been run against
-the live Worker yet** — switching the live deploy mechanism over is a
-deliberate next step, not something to do casually on a tool a real business
-depends on. Before relying on it for a real deploy: confirm with Richard,
-then either deploy once to a separate preview Worker name to compare
-behaviour against the live site, or do a live deploy at a quiet moment with
-someone watching the site immediately after. Until then, keep using the
-byte-patch technique for live changes (see earlier sessions' pattern in
-`BASELINE.md`) and keep this repo's files in sync with whatever actually
-gets deployed.
+1. On every push and pull request: installs deps, syntax-checks every
+   `src/*.js`/`*.mjs` file, runs `npm run check-quote-fit`, and runs
+   `wrangler deploy --dry-run` as a build gate.
+2. On push to `main` only (not on pull requests): actually runs
+   `wrangler deploy` via `cloudflare/wrangler-action`, then curls `/health`
+   a few times to confirm the live site is actually up afterwards.
+
+**This replaces the old byte-patch-the-live-script-directly technique.**
+Earlier sessions (mine and ChatGPT's) deployed straight against the
+Cloudflare API, which is exactly why this repo kept drifting out of sync
+with what was actually live (see `BASELINE.md` for the recurring pattern,
+and the 2026-12-18 "re-sync" entries for the most recent instance of it).
+Going forward: **edit files in this repo, commit, push to `main`, and the
+deploy happens by itself.** Do not call the Cloudflare Workers API directly
+to deploy a change — including from an AI session — or this repo will
+silently go stale again and the next ordinary push will roll back whatever
+wasn't committed. If you're coordinating with another session (human or AI)
+working on this project, make sure they're working the same way.
+
+One-time setup needed before this will actually deploy anything: add two
+repository secrets under **Settings → Secrets and variables → Actions**:
+
+- `CLOUDFLARE_API_TOKEN` — a Cloudflare API token scoped to
+  *Account → Workers Scripts → Edit* for this account
+  (`1d250ebb2808965de8dff373dfe1f6d3`). Create one at
+  <https://dash.cloudflare.com/profile/api-tokens>.
+- `CLOUDFLARE_ACCOUNT_ID` — `1d250ebb2808965de8dff373dfe1f6d3`.
+
+Until those secrets exist, the `validate` job still runs (and is useful on
+its own as CI), but the `deploy` job will fail at the authentication step —
+it will not silently no-op.
 
 ```
-npx wrangler deploy --dry-run   # verify the build still succeeds
-npx wrangler dev                # local dev server, once ready to rely on it
+npx wrangler deploy --dry-run   # verify the build still succeeds, locally
+npx wrangler dev                # local dev server
+npx wrangler deploy             # manual deploy, if you ever need to bypass CI
 ```
 
 ## Testing

@@ -3,9 +3,15 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check-quote-fit": "node scripts/check-quote-fit.mjs"
+    "check-quote-fit": "node scripts/check-quote-fit.mjs",
+    "check-syntax": "for f in src/*.js src/*.mjs; do node --check \"$f\" || exit 1; done",
+    "deploy:dry": "wrangler deploy --dry-run",
+    "deploy": "wrangler deploy"
   },
   "dependencies": {
     "pdf-lib": "^1.17.1"
+  },
+  "devDependencies": {
+    "wrangler": "^4.176.0"
   }
 }

@@ -1,0 +1,95 @@
+name: Deploy Project Gibraltar
+
+# Single source of truth from here on: this is the only thing that should
+# ever change the live Worker. A push to main (that touches
+# project-gibraltar/**) deploys automatically; a pull request only gets
+# validated, never deployed. Nobody — human or AI session — should be
+# calling the Cloudflare API directly to change this Worker any more; see
+# project-gibraltar/README.md.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "project-gibraltar/**"
+      - ".github/workflows/deploy-gibraltar.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "project-gibraltar/**"
+  workflow_dispatch: {}
+
+# Deploys queue instead of racing each other if two land close together.
+concurrency:
+  group: deploy-gibraltar
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: project-gibraltar
+
+jobs:
+  validate:
+    name: Build & validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: project-gibraltar/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Syntax-check every source module
+        run: npm run check-syntax
+
+      - name: Quote-PDF fit regression guard
+        run: npm run check-quote-fit
+
+      - name: wrangler deploy --dry-run (build + bundle check only)
+        run: npm run deploy:dry
+
+  deploy:
+    name: Deploy to Cloudflare
+    if: github.event_name != 'pull_request'
+    needs: validate
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: project-gibraltar/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Deploy
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: project-gibraltar
+          command: deploy
+
+      - name: Confirm the live site is actually healthy post-deploy
+        run: |
+          sleep 5
+          for i in 1 2 3; do
+            if curl -fsS https://project-gibraltar.rjmaple.workers.dev/health | tee /tmp/health.json | grep -q '"ok":true'; then
+              echo "Health check passed."
+              exit 0
+            fi
+            echo "Health check attempt $i failed, retrying..."
+            sleep 5
+          done
+          echo "Live health check failed after deploy — see job logs."
+          cat /tmp/health.json || true
+          exit 1
