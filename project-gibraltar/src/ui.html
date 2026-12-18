@@ -369,7 +369,15 @@ async function machinePage(id){
     <h2>Availability and warranty</h2><p style="margin:0">Availability: ${val(d.availability)}<br>${esc(d.warranty.join(' '))}</p></div>
   <div class="panel">${photo}
     <p class="src" style="margin-top:12px"><b>${esc(d.basis)}.</b> Draft in the SWFT layout. Price, customer and reference are left for you to enter.</p>
-    <details ${d.toBeConfirmed.length?'open':''}><summary>Check before sending (${d.review.length})</summary><ul>${d.review.map(r=>`<li>${esc(r)}</li>`).join('')}</ul></details></div></div>`; gibMountRivals("hangcha",id);
+    <details ${d.toBeConfirmed.length?'open':''}><summary>Check before sending (${d.review.length})</summary><ul>${d.review.map(r=>`<li>${esc(r)}</li>`).join('')}</ul></details>
+    ${d.review.length?`<div class="supplier-check"><h2>Supplier confirmations</h2><ul class="supplier-list">${d.review.map(r=>`<li>${esc(r)}</li>`).join('')}</ul><button type="button" class="btn supplier-copy" id="copy-supplier">Copy supplier questions</button><span role="status" id="supplier-feedback" class="src" style="margin-left:8px"></span><textarea id="supplier-request" readonly aria-label="Supplier question draft" hidden></textarea></div>`:''}</div></div>`;
+  const copyBtn=document.getElementById('copy-supplier');
+  if(copyBtn){
+    const box=document.getElementById('supplier-request'), feedback=document.getElementById('supplier-feedback');
+    box.value="Hi,\n\nCould you please confirm the following for Hangcha "+d.model+" (stock ref "+d.id+")?\n\n"+d.review.map((x,i)=>String(i+1)+". "+x).join("\n")+"\n\nMany thanks";
+    copyBtn.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(box.value);feedback.textContent="Copied."}catch(e){box.hidden=false;box.focus();box.select();feedback.textContent="Select and copy the draft below."; }});
+  }
+  gibMountRivals("hangcha",id);
 }
 function lnModelTiles(rows){
   return `<div class="grid">${[...rows].sort(sortStock).map(r=>{const c=refCounts([r]),type=lnPresentationType(r),key=categoryKey[type]?.[1]||"";return `<button class="tile" onclick="go('#/logisnext/model/${encodeURIComponent(r.model)}')"><div class="pic">${PICS[key]||''}</div><h3>${esc(r.model)}</h3><div class="sub">${esc(type)}</div><div class="gib-count-total">${c.stock} in stock</div>${c.total!==c.stock?`<div class="gib-count-secondary">${c.total} listed</div>`:""}<div class="counts">${chip(c.due,"on order","warn")}${chip(c.reserved,"reserved","warn")}${c.other?chip(c.other,"other"):""}${c.stock+c.due?'<span class="chip red">Draft quote</span>':''}</div></button>`}).join('')}</div>`;

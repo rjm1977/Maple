@@ -223,6 +223,34 @@ though the text is "right there" when printed. Byte-exact parsing (latin1
 only for position-finding) + proper UTF-8 decode/encode per edited part is
 the reliable pattern.
 
+## Supplier-confirmations copy block ported to Hangcha (2026-12-18)
+
+Logisnext machine pages (`lnMachinePage`) have had a "Supplier confirmations"
+box for a while: a curated list of open questions plus a "Copy supplier
+questions" button that fills a hidden textarea with an email draft and
+copies it to the clipboard (`d.supplierChecks`/`d.supplierRequest`, built
+server-side in `commercial-polish-v32.mjs`'s `refinePackage()`). Hangcha
+machine pages had no equivalent — only the existing "Check before sending"
+details/list (`d.review`/`d.toBeConfirmed`), with no copy-to-clipboard
+affordance.
+
+Rather than reimplementing the Logisnext pipeline for Hangcha (it's tightly
+coupled to Logisnext's own data shape — `d.fields[].authority`, exact
+`d.features.length` assertions, etc. — and would be fragile to replicate),
+this reuses what Hangcha's `machine()` endpoint already returns: `d.review`
+*is* functionally the same thing as Logisnext's `supplierChecks` (compare
+XE425's real content: "Chassis width: your fleet quote says 1140mm...",
+"Price, customer and quotation reference: to be entered by a person" — these
+are already supplier/issuer-facing confirmation lines, not internal dev
+notes). So the new block in `machinePage()` (ui.html) renders the *same*
+`d.review` list a second time inside a `.supplier-check` box (CSS already
+existed, shared with Logisnext) with its own "Copy supplier questions"
+button, and builds the email draft client-side:
+`"Hi,\n\nCould you please confirm the following for Hangcha "+d.model+...`.
+No backend/index.js change was needed or made. Verified live on XE425
+(`HC STOCK:196`): the box renders with all 8 review items and the button
+copies a complete draft ("Copied." confirmed).
+
 ## A note on `Atom`
 
 While investigating this, I found that `rjmaple/Atom` is a separate, large,
