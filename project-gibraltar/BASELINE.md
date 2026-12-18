@@ -102,6 +102,38 @@ this lives under a `project-gibraltar/` folder in the otherwise-empty `Maple`
 repo instead. Moving it into its own repo later is a plain `git subtree`/copy
 exercise whenever account-wide repo creation is available.
 
+## Fix shipped: XE425 Cab field now uses sourced evidence (2026-12-18)
+
+`familyDraft()` already accepted a `facts` param sourced from `unit_facts`,
+and already had an `atomCab` regex meant to read it — but the regex only
+recognized "full cab"/"semi cab" phrasing. The real evidence stored for
+every live XE425 unit (53/53: 44 stock, 7 showroom, 2 reserved) reads
+*"Open overhead guard; no enclosed cab"* (sourced to "Founder SWFT sales
+practice, 2026-12-15"), which never matched, so the hook silently did
+nothing and every XE425 quote showed Cab as "To be confirmed" despite the
+real answer already sitting in the database. Fixed in `e4a925b`: the
+pattern now recognizes that phrasing (→ "Open guard", matching the existing
+Logisnext convention), and the review note cites the real source instead of
+a generic "from the stock list" line. Deployed and verified live via
+`GET /api/machine/HC%20STOCK:196`.
+
+## Correction: the "unused Breeze evidence" finding was wrong
+
+I initially flagged `sources`/`atom_rule` evidence for seven Breeze models
+(XA420, XA425, XA430, XA435, XC315, CBD15-WS, AE418) as unused, the same way
+the XE425 Cab fact was. That was a mistake, caught before building anything
+on it: six of those seven (`XA420, XA425, XA430, XA435, XC315, AE418`) are
+Hangcha's `QUOTABLE_MODELS` set and already go through a completely
+different, higher-confidence path — `quote_records` → `verifyRecord` →
+`breezeDraftFromProjection()` — which is almost certainly what that
+2026-12-16 evidence batch was built *for* in the first place. Checking the
+live catalogue confirms it: every unit of all six models is already at
+100% "quote-ready" (e.g. XA435 28/28, XC315 25/25, AE418 7/7). There was no
+gap to close there. The seventh, `CBD15-WS`, has research recorded but isn't
+in current stock at all (zero rows in `stock`), so nothing to wire up either.
+Leaving this here rather than quietly dropping it, since the original claim
+was stated as fact in this file and in a reply to the project owner.
+
 ## A note on `Atom`
 
 While investigating this, I found that `rjmaple/Atom` is a separate, large,
