@@ -56,6 +56,26 @@ repo exists to close — once `index.js` and the assets are committed, deploys
 should go through a normal `wrangler deploy` (or an API call built from this
 repo's own files) instead of live byte surgery.
 
+## Testing
+
+```
+npm install
+npm run check-quote-fit
+```
+
+`scripts/check-quote-fit.mjs` is a regression guard for the bug fixed on
+2026-12-18 (109 quote-ready Hangcha units whose Cab spec value was too long
+to fit the quote PDF, so PDF generation threw for every one of them — see
+BASELINE.md). It extracts the real `rowValue()`/`displayValue()` logic
+straight out of `src/index.js` at run time (so it can't silently drift from
+what's actually deployed), runs it against every known Breeze model/spec
+combination in `fixtures/quote-records-specs.json`, and fails if any value
+would no longer fit the PDF's spec column at a legible size. Refresh the
+fixture from D1 (see the script's header comment) whenever the real
+supplier data changes meaningfully. It currently covers the free-text
+"Breeze" supplier-wording tier only — see the script's header for why, and
+what's not yet covered.
+
 ## Why this exists
 
 Something — possibly the separate `Atom` project in this same GitHub account,

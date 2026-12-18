@@ -1,0 +1,11 @@
+{
+  "name": "project-gibraltar",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check-quote-fit": "node scripts/check-quote-fit.mjs"
+  },
+  "dependencies": {
+    "pdf-lib": "^1.17.1"
+  }
+}
