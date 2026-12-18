@@ -4909,11 +4909,11 @@ function swftStandardFeatures(features){
 // Existing source documents are preserved; model family evidence never proves individual fitment.
 const HC_BREEZE_MODEL_STANDARDS={
   AE418:{features:["6kW AC Drive Motor","5kW AC Lift Motor","Hydraulic Service Brake","Mechanical Parking Brake","Full Road Lights with Rear Beacon","Seat with Belt","Top Cover","3rd Hydraulic Valve and Lever","Reverse Alarm","Load Backrest","Multifunction Colour Display","Selectable Speed Modes","Load-Sensing Steering","Emergency Power-Off Switch"],source:"AE418 Breeze Quote Form(1).docx and Hangcha AE Series Electric Forklift, standard specification and CPD18-AEY2-I technical table: https://www.hangchaeurope.com/upload/files/AE%20Series%20Electric%20Forklift.pdf"},
-  XC315:{features:["Full Road Lights with Rear Beacon","Seat with Belt","Top Cover","3rd Hydraulic Valve and Lever","Reverse Alarm","Load Backrest","Multifunction Colour Display","Load-Sensing Steering","Emergency Power-Off Switch","Turning Deceleration","Controlled Fork Lowering","Silent Gear Pump","Handbrake with Safety Lock","Stainless Steel Boarding Step"],source:"XC315 Breeze Quote (1).docx and Hangcha XC 3-wheel 1.3–2.0T brochure 2026 v2, p3, as recorded in the XC316/XC318 family rules; supplier package plus series standard equipment."}
+  XC315:{features:["Full Road Lights with Rear Beacon","Seat with Belt","Top Cover","3rd Hydraulic Valve and Lever","Reverse Alarm","Load Backrest","Multifunction Colour Display","Load-Sensing Steering","Emergency Power-Off Switch","Turning Deceleration","Controlled Fork Lowering","Silent Gear Pump","Handbrake with Safety Lock","Stainless Steel Boarding Step"],source:"XC315 Breeze Quote (1).docx and Hangcha XC 3-wheel 1.3�2.0T brochure 2026 v2, p3, as recorded in the XC316/XC318 family rules; supplier package plus series standard equipment."}
 };
 const HC_FAMILY_STANDARD_OVERRIDES={
-  XE425:{features:["Load Backrest","Lift and Tilt Levers","LED Head Lamps","Turn Signal Lamps","LED Rear Combination Lamps","Electric Horn","Reverse Buzzer","Emergency Power-Off Switch","Colour Screen with Speed Modes","Overhead Guard","Central Rear-View Mirror","Seat with Belt","Silent Gear Pump","Traction Pin"],source:"Hangcha XE 1.5–3.8T brochure 2025 v5 (family rule XE418, standard equipment p10) and XE425 October supplier seat/belt reference. Mechanical parking brake omitted because configuration varies; beacon, PVC roof and additional hydraulics remain reference equipment unless exact package is verified."},
-  XC320:{features:["Load Backrest","Multifunction Colour Display","Load-Sensing Steering","LED Combination Headlights","Three-Colour Tail Lights","Reversing Buzzer","Emergency Power-Off Switch","Turning Deceleration","Controlled Fork Lowering","Handbrake with Safety Lock","Silent Gear Pump","Stainless Steel Boarding Step","Traction Pin","Battery Low-Temperature Heating"],source:"Hangcha XC 3-wheel 1.3–2.0T brochure 2026 v2 p3, existing XC316/XC318 family rules and fleet XC320 reference; halo lights, PVC roof and beacon from the historical configured quote are retained in internal evidence, not assumed on every truck."}
+  XE425:{features:["Load Backrest","Lift and Tilt Levers","LED Head Lamps","Turn Signal Lamps","LED Rear Combination Lamps","Electric Horn","Reverse Buzzer","Emergency Power-Off Switch","Colour Screen with Speed Modes","Overhead Guard","Central Rear-View Mirror","Seat with Belt","Silent Gear Pump","Traction Pin"],source:"Hangcha XE 1.5�3.8T brochure 2025 v5 (family rule XE418, standard equipment p10) and XE425 October supplier seat/belt reference. Mechanical parking brake omitted because configuration varies; beacon, PVC roof and additional hydraulics remain reference equipment unless exact package is verified."},
+  XC320:{features:["Load Backrest","Multifunction Colour Display","Load-Sensing Steering","LED Combination Headlights","Three-Colour Tail Lights","Reversing Buzzer","Emergency Power-Off Switch","Turning Deceleration","Controlled Fork Lowering","Handbrake with Safety Lock","Silent Gear Pump","Stainless Steel Boarding Step","Traction Pin","Battery Low-Temperature Heating"],source:"Hangcha XC 3-wheel 1.3�2.0T brochure 2026 v2 p3, existing XC316/XC318 family rules and fleet XC320 reference; halo lights, PVC roof and beacon from the historical configured quote are retained in internal evidence, not assumed on every truck."}
 };
 function hcBreezeStandards(model){return swftStandardFeatures(HC_BREEZE_MODEL_STANDARDS[model]?.features||XA430_STANDARD)}
 
@@ -4985,7 +4985,7 @@ function breezeDraftFromProjection(payload) {
     ...draft.toBeConfirmed.map((l) => `${l}: to be confirmed before issue`),
     ...(payload.fieldEvidence || []).filter((e) => WEAK_STATES.has(e.state)).map((e) => `${e.label}: ${e.state.replace(/_/g, " ")} (${e.source})`),
     ...payload.matchStatus && payload.matchStatus !== "model_mast_forks_candidate" ? [`Stock match: ${payload.matchStatus.replace(/_/g, " ")}`] : [],
-    "Standard equipment: "+(HC_BREEZE_MODEL_STANDARDS[payload.model]?.source||"Founder-approved XA quotation structure; 2026 model-specific Breeze supplier forms and matching XAJ4-I 2.0–3.5T brochure table and factory standard schedule.")+" Catalogue/package references; confirm fitted equipment before issue.",
+    "Standard equipment: "+(HC_BREEZE_MODEL_STANDARDS[payload.model]?.source||"Founder-approved XA quotation structure; 2026 model-specific Breeze supplier forms and matching XAJ4-I 2.0�3.5T brochure table and factory standard schedule.")+" Catalogue/package references; confirm fitted equipment before issue.",
     "Price, customer and quotation reference: to be entered by a person"
   ];
   if (/battery warranty to confirm/i.test(payload.warranty || "")) review.push("Battery warranty: to be confirmed");
@@ -36449,7 +36449,7 @@ var maxp = new restructure.Struct({
   maxSizeOfInstructions: restructure.uint16,
   // Maximum byte count for glyph instructions
   maxComponentElements: restructure.uint16,
-  // Maximum number of components referenced at “top level” for any composite glyph
+  // Maximum number of components referenced at �Stop level⬝ for any composite glyph
   maxComponentDepth: restructure.uint16
   // Maximum levels of recursion; 1 for simple components
 });
@@ -45876,7 +45876,7 @@ var SHAPERS = {
   modi: UniversalShaper,
   // Modi
   // mong: UniversalShaper, // Mongolian
-  // 'nko ': UniversalShaper, // N’Ko
+  // 'nko ': UniversalShaper, // N�"Ko
   hmng: UniversalShaper,
   // Pahawh Hmong
   // phag: UniversalShaper, // Phags-pa
@@ -47070,7 +47070,7 @@ var Glyph = (_class$3 = /* @__PURE__ */ (function() {
       return this._getCBox();
     }, "get")
     /**
-     * The glyph’s bounding box, i.e. the rectangle that encloses the
+     * The glyph�"s bounding box, i.e. the rectangle that encloses the
      * glyph outline as tightly as possible.
      * @type {BBox}
      */
@@ -49397,7 +49397,7 @@ var TTFFont = (_class$4 = /* @__PURE__ */ (function() {
       return this.getName("version");
     }, "get")
     /**
-     * The font’s [ascender](https://en.wikipedia.org/wiki/Ascender_(typography))
+     * The font�"s [ascender](https://en.wikipedia.org/wiki/Ascender_(typography))
      * @type {number}
      */
   }, {
@@ -49406,7 +49406,7 @@ var TTFFont = (_class$4 = /* @__PURE__ */ (function() {
       return this.hhea.ascent;
     }, "get")
     /**
-     * The font’s [descender](https://en.wikipedia.org/wiki/Descender)
+     * The font�"s [descender](https://en.wikipedia.org/wiki/Descender)
      * @type {number}
      */
   }, {
@@ -49482,7 +49482,7 @@ var TTFFont = (_class$4 = /* @__PURE__ */ (function() {
       return this.maxp.numGlyphs;
     }, "get")
     /**
-     * The size of the font’s internal coordinate grid
+     * The size of the font�"s internal coordinate grid
      * @type {number}
      */
   }, {
@@ -49491,7 +49491,7 @@ var TTFFont = (_class$4 = /* @__PURE__ */ (function() {
       return this.head.unitsPerEm;
     }, "get")
     /**
-     * The font’s bounding box, i.e. the box that encloses all glyphs in the font.
+     * The font�"s bounding box, i.e. the box that encloses all glyphs in the font.
      * @type {BBox}
      */
   }, {
@@ -53661,7 +53661,7 @@ function familyDraft(rule, stock, facts = {}) {
   if (note.raw) review.unshift(`Stock list note for this machine: "${note.raw}"`);
   if (mast && !known && rule.mastNotes?.[mast.key]) review.push(rule.mastNotes[mast.key]);
   else if (mast && Object.keys(rule.masts).length && !known) review.push(`Mast ${stock.mast} is not in the mast table for this model: closed height and free lift to be confirmed`);
-  if (atomCab) review.push(`Cab: "${facts.Cab.value}" — ${facts.Cab.source}`);
+  if (atomCab) review.push(`Cab: "${facts.Cab.value}" � ${facts.Cab.source}`);
   else if (cabFact) review.push(`Cab: "${cabFact}" from the stock list; confirm specification`);
   else if (rule.openCab) review.push(`Cab: "${rule.openCab}" assumed; confirm no cab is fitted`);
   if (note.batteryAh) review.push(`Battery ${note.batteryAh}Ah from the stock list note; voltage 80V per Hangcha XE brochure`);
@@ -54131,7 +54131,7 @@ function lnAuditReview(p,technical){
   const a=LN_AUDIT_20261217[p.model];
   const notes=["17 Dec 2026 manufacturer evidence audit: "+(a?.level||"no audited equipment schedule")+". "+(a?.source||"Exact-model manufacturer documents required.")];
   if(p.type!=="Powered pallet trucks")notes.push("SWFT commercial standard: sideshift supplied. Do not assume integral versus hook-on; confirm attachment type and actual rated residual capacity using fitted load chart.");
-  const q=LN_Q_CESL2818[p.model];if(q){notes.push("Exact Logisnext ESSENTiAL FB-series manufacturer preliminary specification CESL2818 (September 2026), visually inspected pages 1–8; archived in ATOM DNA as "+q.evidenceId+". CAT/TCM data retained as superseded reference, not used for these exact-model fields.");notes.push("Battery: exact four-wheel model VDI "+q.battery.voltageV+"V "+q.battery.defaultAh+"Ah baseline; lower-Ah commercial default, actual pack and charger inclusion/phase/compatibility to confirm. "+(p.priorQVoltageConflict?"Prior sister-brand 51.2V / 76.8V model-level conflict resolved by correct designation; fitted pack still unverified.":""));if(technical.some(t=>t.label==="Residual at Lift Height"))notes.push("Preliminary mast chart: "+q.mast.tableLiftMm+"mm lift, "+q.mast.withSS500+"kg at 500mm and "+q.mast.withSS600+"kg at 600mm with sideshift and super-elastic tyres. Verify fitted capacity plate, load centre and attachment before issue.");}
+  const q=LN_Q_CESL2818[p.model];if(q){notes.push("Exact Logisnext ESSENTiAL FB-series manufacturer preliminary specification CESL2818 (September 2026), visually inspected pages 1�8; archived in ATOM DNA as "+q.evidenceId+". CAT/TCM data retained as superseded reference, not used for these exact-model fields.");notes.push("Battery: exact four-wheel model VDI "+q.battery.voltageV+"V "+q.battery.defaultAh+"Ah baseline; lower-Ah commercial default, actual pack and charger inclusion/phase/compatibility to confirm. "+(p.priorQVoltageConflict?"Prior sister-brand 51.2V / 76.8V model-level conflict resolved by correct designation; fitted pack still unverified.":""));if(technical.some(t=>t.label==="Residual at Lift Height"))notes.push("Preliminary mast chart: "+q.mast.tableLiftMm+"mm lift, "+q.mast.withSS500+"kg at 500mm and "+q.mast.withSS600+"kg at 600mm with sideshift and super-elastic tyres. Verify fitted capacity plate, load centre and attachment before issue.");}
   if(/^FB(25|30|35)AN-SP$/.test(p.model))notes.push("AN-SP: manufacturer base AN family equipment is a proposed reference; exact Spanish-build fitted mast, forks, carriage and battery require confirmation. Base height conflicts withheld.");
   if(/^FB(16CN2T|18CN2T|20N2T|18CN2|20N2)$/.test(p.model))notes.push("EDiA EM: historic exact-model schedule supports published 4750mm mast reference; fingertip hydraulic control and armrest direction-control version not inferred from hydraulic piping.");
   if(/^FG(18N|20CN|20N|25N|35N)$/.test(p.model))notes.push("Historic GRENDiA capacity tables vary with lift height (CESM2290). Nominal rating must not be relied upon as residual capacity. Rear work lamp, convenience tray and control-specific armrest equipment are not generic standard.");
@@ -54259,6 +54259,7 @@ async function route(request, env2, assets2, ui2) {
   try {
     if (path === "/" || path === "/index.html") return new Response(ui2, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
     if (path === "/health") return json({ name: "project-gibraltar", ok: true });
+    if (path === "/api/customer-offer-status") { try { const state=await gibCustomerOfferStatus(env2.DB,url.searchParams.get("brand"),url.searchParams.get("id")); return state?json(state):json({error:"Unknown stock machine"},404); } catch { return json({error:"Offer approval unavailable"},503); } }
     if (path === "/api/rivals") { const data=await gibRivalEngine(env2.DB,url.searchParams.get("brand"),url.searchParams.get("id"),{classify,power,mastText,lnWheelCount,detail:async r=>r.brand==="hangcha"?machine(env2.DB,r.id):lnBuild(await lnLoad(env2.DB,r.id))});return data?json(data):json({error:"Unknown stock machine"},404); }
     if (path === "/api/browse") { const data=await gibBrowseStock(env2.DB,url.searchParams.get("family"),{classify,power,mastText,lnWheelCount});return data?json(data):json({error:"Unknown or missing family"},400); }
     if (path === "/api/catalogue") return json(await catalogue(env2.DB));
@@ -54300,6 +54301,7 @@ async function route(request, env2, assets2, ui2) {
 __name(route, "route");
 
 // src/index.mjs
+import {customerOfferStatus as gibCustomerOfferStatus} from "./customer-offer-gate.mjs";
 import {rivals as gibRivalEngine, browseStock as gibBrowseStock} from "./rival-engine.mjs";
 import ui from "./52cc02ff27af542f3f4954661f15f57dbe5dae68-ui.html";
 import R from "./a689af61717d9a527978f8e56e0cc612f6f7c575-Carlito-Regular.ttf";

@@ -34,7 +34,7 @@ function normalLn(r,helpers) {
   return {brand:'logisnext',model:r.model,id:r.id,type,family:r.type==='Electric counterbalance'?'electric-counterbalance':group(type),
     status:r.status.toUpperCase(),capacity,capSource:'manufacturer nominal reference',
     power:r.type==='Electric counterbalance'?(/LITHIUM CAMPAIGN/i.test(r.mast||'')?'Lithium campaign (confirm fitted)':'Electric (chemistry to confirm)'):type==='lpg'?'LPG':type==='diesel'?'Diesel':type==='pallet'?'Electric (chemistry to confirm)':null,
-    wheels:helpers.lnWheelCount(r.model),lift,liftSource:'catalogue / stock-code reference – confirm fitted',
+    wheels:helpers.lnWheelCount(r.model),lift,liftSource:'catalogue / stock-code reference � confirm fitted',
     mast:r.mast||null,forks:r.forks||null,palletKind:type==='pallet'?palletKind(r.type,r.model):null,
     eta:r.eta||null,quote:'Draft quote'};
 }
@@ -113,7 +113,7 @@ function compare(a,b,allowDue=false) {
     if(a.lift&&b.lift){score+=25-15*Math.min(1,(b.lift-a.lift)/Math.max(a.lift,1));reasons.push('Listed/reference lift meets selected height');}
     else {cautions.push('Lift height requires confirmation');}
   }
-  if(a.wheels&&b.wheels){if(a.wheels===b.wheels){score+=10;reasons.push('Same wheel layout');}else cautions.push('Different wheel layout – check manoeuvrability');}
+  if(a.wheels&&b.wheels){if(a.wheels===b.wheels){score+=10;reasons.push('Same wheel layout');}else cautions.push('Different wheel layout � check manoeuvrability');}
   else if(a.family==='electric-counterbalance')cautions.push('Wheel layout requires confirmation');
   const chemistry=v=>/lithium/i.test(v||'')?'lithium':/lead.?acid/i.test(v||'')?'lead-acid':/gel/i.test(v||'')?'gel':null;
   if(a.family==='electric-counterbalance'||a.family==='pallet'){
@@ -122,7 +122,7 @@ function compare(a,b,allowDue=false) {
     else if(ac&&bc)cautions.push('Different battery chemistry');
     else cautions.push('Battery chemistry requires confirmation');
   }else if(a.power&&b.power&&a.power===b.power){score+=10;reasons.push('Same fuel type');}
-  if(b.status==='STOCK')score+=8;else if(b.status==='DUE')cautions.push('On order – delivery date and allocation unconfirmed');else cautions.push('Showroom unit – confirm availability');
+  if(b.status==='STOCK')score+=8;else if(b.status==='DUE')cautions.push('On order � delivery date and allocation unconfirmed');else cautions.push('Showroom unit � confirm availability');
   if(b.quote!=='Specification pending')score+=2;
   if(b.eta)cautions.push('Stock timing needs checking');
   const market=relation(a,b);
@@ -136,9 +136,9 @@ function compareFamily(a,b) {
   if(!a.family||a.family!==b.family)return null;
   if(b.status!=='STOCK'&&b.status!=='SHOWROOM')return null;
   if(a.family==='pallet'&&(a.palletKind==='unknown'||a.palletKind!==b.palletKind))return null;
-  const cautions=['Nominal capacity could not be compared for one or both units – confirm specification directly'],reasons=['Same equipment family'];
+  const cautions=['Nominal capacity could not be compared for one or both units � confirm specification directly'],reasons=['Same equipment family'];
   let score=20;
-  if(a.wheels&&b.wheels){if(a.wheels===b.wheels){score+=5;reasons.push('Same wheel layout');}else cautions.push('Different wheel layout – check manoeuvrability');}
+  if(a.wheels&&b.wheels){if(a.wheels===b.wheels){score+=5;reasons.push('Same wheel layout');}else cautions.push('Different wheel layout � check manoeuvrability');}
   if(b.status==='STOCK')score+=3;
   const market={kind:'family',label:'Family reference',weight:0,note:'Same equipment family; nominal capacity not available for a like-for-like comparison'};
   return {...b,score,market,reasons,cautions};
@@ -150,7 +150,7 @@ function compareAny(a,b) {
   if(a.id===b.id&&a.brand===b.brand||a.model===b.model&&a.brand===b.brand)return null;
   if(b.status!=='STOCK'&&b.status!=='SHOWROOM')return null;
   const market={kind:'other',label:'Other stock',weight:0,note:'No comparable equipment family found in current stock; shown as other available stock, not a technical rival'};
-  return {...b,score:b.status==='STOCK'?2:1,market,reasons:['Other current stock'],cautions:['Different equipment type – not a direct comparison']};
+  return {...b,score:b.status==='STOCK'?2:1,market,reasons:['Other current stock'],cautions:['Different equipment type � not a direct comparison']};
 }
 export function rankRivals(rows,brand,id) {
   rows=rows.map(r=>({...r,profile:profileFor(r)}));
@@ -193,7 +193,7 @@ export async function rivals(db,brand,id,helpers) {
         if(!d?.specs)return;
         const raw=Object.fromEntries(d.specs);
         const get=(...keys)=>{for(const key of keys){if(raw[key]&& !/^to be confirmed$/i.test(raw[key]))return raw[key];}return null;};
-        r.detail={closed:get('Closed Height','Closed Mast Height'),freeLift:get('Free Lift','Free Lift Height'),battery:get('Battery'),forks:get('Fork Length','Forks'),features:Array.isArray(d.features)?d.features.filter(x=>typeof x==='string').slice(0,15):[],warranty:Array.isArray(d.warranty)?d.warranty.join(' '):null,basis:r.brand==='logisnext'?'Draft reference – confirm fitted':(d.tier==='ready'?'Quote specification – confirm application':'Draft reference – confirm fitted')};
+        r.detail={closed:get('Closed Height','Closed Mast Height'),freeLift:get('Free Lift','Free Lift Height'),battery:get('Battery'),forks:get('Fork Length','Forks'),features:Array.isArray(d.features)?d.features.filter(x=>typeof x==='string').slice(0,15):[],warranty:Array.isArray(d.warranty)?d.warranty.join(' '):null,basis:r.brand==='logisnext'?'Draft reference � confirm fitted':(d.tier==='ready'?'Quote specification � confirm application':'Draft reference � confirm fitted')};
       }catch{ /* An unavailable quote never hides the stock comparison. */ }
     }));
   }
@@ -211,3 +211,4 @@ export async function browseStock(db,family,helpers) {
     .sort((a,b)=>(a.capacity??1e9)-(b.capacity??1e9)||a.brand.localeCompare(b.brand)||a.model.localeCompare(b.model,undefined,{numeric:true}));
   return {family,count:rows.length,rows};
 }
+

@@ -62,3 +62,4 @@ export function refinePackage(base,p){
  must(d.fields.every(f=>f.fitmentConfirmed===false)&&d.issueAllowed===false&&d.selectable===base.selectable&&d.photo.match===base.photo.match,"approval guard");
  return d;
 }
+

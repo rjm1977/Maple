@@ -115,3 +115,4 @@ export function validateFamilyPackage(d,p,modelToMaster){
  if(!pallet&&!p.mast)must(["Lift Height","Closed Height","Free Lift","Mast Type"].every(l=>d.specs.find(x=>x[0]===l)[1]==="To be confirmed"),"invented mast");
  return d;
 }
+

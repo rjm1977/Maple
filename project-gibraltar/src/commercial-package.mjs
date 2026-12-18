@@ -61,7 +61,7 @@ export function compileCommercialPackage({record,stock,atom,recipe}){
   field("Cab","Open overhead guard","commercial_default",recipe.userId,"No top cab or weather kit included by default. Check exact fitted equipment.");
   const actualHolds=p.classificationHolds.filter(h=>h.feature).map(h=>normalize(h.feature));
   const chosen=recipe.features.filter(f=>!actualHolds.includes(normalize(f.value)));
-  const features=chosen.map(f=>f.value), omitted=recipe.exclusions.map(f=>({...f}));
+  const features=chosen.map(f=>f.value), omitted=recipe.exclusions.map(f=>({...f})); 
   for(const f of recipe.features)if(!chosen.includes(f))omitted.push({...f,reason:"Stock-specific classification hold"});
   const review=[...notes,"Confirm model-specific stock configuration and applicable residual capacity/load chart.","Confirm forks, fitted sideshift type, tyres, battery/charger and cab against serial number.","Confirm manufacturer standard equipment schedule; five family features explicitly standard, historical candidates and family design features remain proposed package items.","Price, customer, reference and warranty require approval.",...p.approvalHolds];
   const specs=fields.map(f=>[f.label,f.display]);
@@ -69,3 +69,4 @@ export function compileCommercialPackage({record,stock,atom,recipe}){
   const d={packageRevision:REV,recipeId:recipe.id,logisnext:true,issueAllowed:false,id:p.sourceRow,sourceDate:p.sourceDate,model:p.model,type:p.type,wheelCount:4,status:p.status,statusLabel:p.status==="stock"?"In stock":p.status==="due"?"On order":"Reserved",selectable:p.draftAllowed,sourceStockDigest:p.sourceStockDigest,sourceProjectionDigest:p.sourceProjectionDigest,stockMast:p.mast,stockForks:p.forks,heading:"New Mitsubishi "+(model.capacity/1000).toFixed(1)+"T 4-Wheel Electric Fork Truck Proposal",fields,technical,specs,features,additional:[],featureEvidence:chosen,featureEvidenceAll:chosen.concat(omitted),withheldFeatures:omitted,fullFeatures:chosen.map(f=>f.value),fullAdditional:p.additional.map(f=>f.value),featureOmitted:omitted,featurePolicy:REV,toBeConfirmed:specs.filter(([,v])=>/to be confirmed|TBC/i.test(v)),review,availability:p.status==="stock"?"2-3 weeks (subject to confirmation)":p.status==="due"?"On order - to be confirmed":"Reserved - not available for quotation",warranty:["Warranty: 1 year machine / 2 years parts (proposed SWFT terms).","Supplier warranty terms subject to confirmation."],photo:recipe.photo,etaDate:p.etaDate,standardNote:"Proposed package; confirm factory schedule",packageNote:mast?"Base catalogue dimensions; confirm actual mast, attachments and battery.":"Exact mast dimensions still to be confirmed; nominal stock code shown."};
   return validateCommercialPackage(d,p);
 }
+
