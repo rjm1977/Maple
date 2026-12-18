@@ -54267,7 +54267,7 @@ async function route(request, env2, assets2, ui2) {
     if (m = path.match(/^\/api\/logisnext\/model\/([A-Z0-9-]{2,30})$/)) { const r = await lnModel(env2.DB,m[1]); return r ? json(r):json({error:"Unknown Logisnext model"},404); }
     if (m = path.match(/^\/api\/logisnext\/machine\/(Sheet:\d{1,5})$/)) { const p = await lnLoad(env2.DB,m[1]); return p ? json(lnBuild(p)):json({error:"Unknown Logisnext machine"},404); }
     if (m = path.match(/^\/quote\/logisnext\/(Sheet:\d{1,5})\.pdf$/)) { const p = await lnLoad(env2.DB,m[1]); if(!p)return json({error:"Unknown Logisnext machine"},404); if(!p.draftAllowed)return json({error:"Reserved machine cannot be quoted"},422); const d=lnBuild(p),photo=await lnModelPhoto(p.model),pdf=await renderSwftQuote(d,{fonts:assets2.fonts,logo:assets2.logo,photo},{date:new Date()}); return new Response(pdf,{headers:{"Content-Type":"application/pdf","Cache-Control":"no-store","Content-Disposition":`inline; filename="SWFT draft ${p.model} ${p.sourceRow.replace(/\W+/g,"-")}.pdf"`}}); }
-    if (m = path.match(/^\/photo\/logisnext\/([A-Z0-9-]{2,30})$/)) {const b=await lnModelPhoto(m[1]);return b?new Response(b,{headers:{"Content-Type":lnPhotoType(b),"Cache-Control":"public, max-age=3600"}}):json({error:"Model photo unavailable"},404);}
+    if (m = path.match(/^\/photo\/logisnext\/([A-Z0-9-]{2,30})$/)) {return json({error:"Model photo unavailable"},404);}
     if (path === "/api/pictures") return Response.json(PICTURES, { headers: { "Cache-Control": "public, max-age=3600" } });
     if (m = path.match(/^\/api\/model\/([A-Za-z0-9 .\-]{2,30})$/)) {
       const r = await modelUnits(env2.DB, m[1]);

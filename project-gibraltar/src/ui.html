@@ -470,7 +470,7 @@ const typeOf=k=>CAT.types.find(t=>t.key===k);
 const go=h=>{location.hash=h};
 const availOnly=()=>$('#avail').checked;
 const fmtDate=d=>d?new Date(d+'T12:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'';
-const PHOTO_REFS=new Set(["XA420","XA425","XA430","XA435","XC315","XC316","XC318","XC320","XE418","XE420 Mini","XE425","XE430","XE435","XE438"]);
+const PHOTO_REFS=new Set([]);
 const refPhoto=(model,fallback)=>`<img class="gib-ref-photo" loading="lazy" decoding="async" src="/photo/${encodeURIComponent(model)}.jpg" alt="Representative Hangcha ${esc(model)} model photograph" onerror="this.hidden=true"><span class="gib-photo-fallback">${fallback}</span>`;
 const pic=(m)=>PHOTO_REFS.has(m.model)?refPhoto(m.model,PICS[typeOf(m.type)?.picture]||""):(PICS[typeOf(m.type)?.picture]||"");
 const statusChips=s=>Object.entries(s).map(([k,n])=>`<span class="chip ${k==='RESERVED'?'warn':'ok'}">${n} ${k==='STOCK'?'marked STOCK':k==='SHOWROOM'?'showroom':'reserved'}</span>`).join('');
